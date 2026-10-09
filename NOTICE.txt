@@ -1,0 +1,38 @@
+Volixta Database Manager — Trademark & Licensing Notice
+Version: 1.0.2
+Date: 2026-10-09
+
+Copyright © 2025 HELLO SITE LLC
+Branding/trademarks reserved; code licensed under GPL-2.0 or later.
+
+License
+-------
+This plugin’s source code is licensed under the GNU General Public License v2.0 or later (GPL-2.0+).
+See LICENSE.txt for the full text. This NOTICE does not modify the GPL terms for the code.
+
+Trademarks / Branding  
+---------------------
+The name **"Volixta"** is a registered trademark of HELLO SITE LLC.  
+It is **not** licensed under the GPL.
+
+Any use of the "Volixta" name, slug (e.g. volixta-database-manager), or related branding
+in a way that implies endorsement, affiliation, or official status is strictly prohibited
+without prior written consent.
+
+Projects or distributions referencing or based on this software must:
+• Use a different plugin name and slug
+• Avoid all use of the "Volixta" wordmark
+• Refrain from suggesting any official relationship to the original plugin
+
+Attributions
+------------
+This project may include or reference third-party open source components (if any), each licensed
+under its own terms. See LICENSE files or headers within those components for details.
+
+Contact
+-------
+Brand/trademark permissions: contact@volixta.com
+Security reports / General inquiries: contact@volixta.com
+
+This plugin’s source code is under GPL-2.0+. Trademarks (“Volixta” name and logos) are not GPL.
+Forks must rebrand (name, slugs) and must not imply endorsement or affiliation without written consent.

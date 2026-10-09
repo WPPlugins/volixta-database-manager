@@ -1,0 +1,11 @@
+Volixta Database Manager - Third-Party Notices
+
+This distribution does not bundle third-party PHP or JavaScript libraries,
+third-party fonts, external datasets, or other redistributable third-party
+components requiring separate attribution notices.
+
+The plugin integrates with WordPress and uses WordPress core APIs at runtime.
+WordPress itself is not redistributed as part of this plugin package.
+
+If future versions bundle third-party components, their required notices and
+license information will be added to this file before distribution.
