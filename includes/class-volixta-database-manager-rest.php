@@ -97,7 +97,8 @@ final class Volixta_Database_Manager_REST {
             $updated = self::db()->update_row(
                 sanitize_text_field((string) ($data['table'] ?? '')),
                 is_array($data['data'] ?? null) ? $data['data'] : [],
-                is_array($data['where'] ?? null) ? $data['where'] : []
+                is_array($data['where'] ?? null) ? $data['where'] : [],
+                (string) ($data['confirmation'] ?? '')
             );
             return rest_ensure_response(['success' => $updated !== false, 'updated' => (int) $updated]);
         } catch (Throwable $e) { return self::exception($e); }
@@ -109,7 +110,8 @@ final class Volixta_Database_Manager_REST {
             if (!is_array($data)) $data = [];
             $deleted = self::db()->delete_row(
                 sanitize_text_field((string) ($data['table'] ?? '')),
-                is_array($data['where'] ?? null) ? $data['where'] : []
+                is_array($data['where'] ?? null) ? $data['where'] : [],
+                (string) ($data['confirmation'] ?? '')
             );
             return rest_ensure_response(['success' => $deleted !== false, 'deleted' => (int) $deleted]);
         } catch (Throwable $e) { return self::exception($e); }

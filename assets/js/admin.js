@@ -254,7 +254,7 @@
 
   const staticSearch = [
     { label: 'Database overview', desc: 'Database size and largest tables', view: 'overview', keywords: 'overview database size health' },
-    { label: 'Table explorer', desc: 'Browse all tables and edit eligible plugin/custom rows', view: 'tables', keywords: 'tables rows filters edit records' },
+    { label: 'Table explorer', desc: 'Browse tables and edit eligible WordPress content or custom rows', view: 'tables', keywords: 'tables rows filters edit records' },
     { label: 'Options Explorer', desc: 'Find, edit or delete wp_options entries', view: 'options', keywords: 'options wp_options autoload settings search delete' },
     { label: 'Database Cleanup', desc: 'Preview and remove stale WordPress data', view: 'cleanup', keywords: 'cleanup revisions transients spam trash orphan metadata' },
     { label: 'Table Optimization', desc: 'Analyze overhead and optimize database tables safely', view: 'tools', keywords: 'tools optimize analyze maintenance overhead tables' },
@@ -322,7 +322,7 @@
               <div class="vdb-panel-head"><div><span class="vdb-eyebrow">Quick access</span><h2>Find anything faster</h2><p>Use the global search to jump directly to a table, WordPress option or database tool.</p></div></div>
               <div class="vdb-shortcuts"><button class="vdb-shortcut" data-focus-global><kbd>⌘ K</kbd><span><strong>Global search</strong><small>Tables, options and maintenance tools</small></span></button><a class="vdb-shortcut" href="${attr(cfg.urls.options)}"><span class="vdb-shortcut-icon">⌕</span><span><strong>Options Explorer</strong><small>Search, edit or delete wp_options</small></span></a><a class="vdb-shortcut" href="${attr(cfg.urls.cleanup)}"><span class="vdb-shortcut-icon">⌫</span><span><strong>Cleanup</strong><small>Revisions, transients, trash and orphan data</small></span></a><a class="vdb-shortcut" href="${attr(cfg.urls.tools)}"><span class="vdb-shortcut-icon">↻</span><span><strong>Optimization</strong><small>Analyze and optimize physical tables</small></span></a></div>
             </div>
-            <div class="vdb-panel vdb-safety-card"><div class="vdb-safety-icon">✓</div><div><span class="vdb-eyebrow">Safety model</span><h2>Destructive actions stay explicit</h2><p>WordPress-managed core tables are read-only in the generic explorer. Eligible custom-table mutations require a primary key, filters use whitelisted operators and prepared values, destructive actions are confirmed server-side, and no arbitrary SQL console is exposed.</p></div></div>
+            <div class="vdb-panel vdb-safety-card"><div class="vdb-safety-icon">✓</div><div><span class="vdb-eyebrow">Safety model</span><h2>Destructive actions stay explicit</h2><p>Selected WordPress content tables use WordPress APIs for editing and deletion. Critical system tables stay protected. All row changes require explicit confirmation and a primary key; no arbitrary SQL console is exposed.</p></div></div>
           </div>
         </section>`;
       $('[data-focus-global]', app)?.addEventListener('click', () => globalSearch?.focus());
@@ -449,7 +449,7 @@
     const mutationDetail = canMutate
       ? ` · Primary key: ${esc(data.primary_key.join(', '))}`
       : ` · Read-only: ${esc(readOnlyReason)}`;
-    const optionsShortcut = !canMutate && mutation.recommended_view === 'options'
+    const optionsShortcut = mutation.recommended_view === 'options'
       ? `<a class="vdb-button is-ghost" href="${attr(cfg.urls.options)}">Open Options Explorer</a>`
       : '';
     const start = data.total ? ((data.page - 1) * data.per_page) + 1 : 0;
@@ -578,28 +578,39 @@
 
   function openEditRow(index) {
     const row = state.records.rows[index];
-    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Edit row</span><h2>${esc(state.records.table)}</h2><p>Primary key: ${esc(state.records.primary_key.map(key => `${key}=${row[key]}`).join(' · '))}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-edit-grid">${state.records.columns.map(column => {
-      const generated = String(column.extra || '').toLowerCase().includes('generated');
+    const table = state.records.table;
+    const editable = state.records.mutation?.editable_columns || [];
+    const coreNote = state.records.mutation?.core_content
+      ? '<div class="vdb-form-note is-warn"><strong>WordPress content</strong><span>This will update live WordPress data through its APIs. Back up your site before significant changes.</span></div>'
+      : '';
+    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Edit row</span><h2>${esc(table)}</h2><p>Primary key: ${esc(state.records.primary_key.map(key => `${key}=${row[key]}`).join(' · '))}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${coreNote}<div class="vdb-edit-grid">${state.records.columns.map(column => {
+      const writable = editable.includes(column.name);
       const isNull = row[column.name] === null;
-      const nullControl = column.nullable && !generated ? `<label class="vdb-null-toggle"><input type="checkbox" data-null-field="${attr(column.name)}" ${isNull ? 'checked' : ''}> NULL</label>` : '';
-      return `<label><span><strong>${esc(column.name)}</strong><small>${esc(column.type)}${column.key === 'PRI' ? ' · PRIMARY' : ''}</small>${nullControl}</span><textarea data-field="${attr(column.name)}" rows="${String(row[column.name] ?? '').length > 140 ? 5 : 2}" ${(generated || isNull) ? 'disabled' : ''}>${esc(row[column.name] ?? '')}</textarea></label>`;
-    }).join('')}</div><div class="vdb-form-note">Nullable fields can explicitly stay NULL. Generated columns are read-only.</div></div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-primary" id="vdb-save-row">Save changes</button></div>`);
+      const nullControl = column.nullable && writable ? `<label class="vdb-null-toggle"><input type="checkbox" data-null-field="${attr(column.name)}" ${isNull ? 'checked' : ''}> NULL</label>` : '';
+      return `<label><span><strong>${esc(column.name)}</strong><small>${esc(column.type)}${column.key === 'PRI' ? ' · PRIMARY' : ''}${writable ? '' : ' · PROTECTED'}</small>${nullControl}</span><textarea data-field="${attr(column.name)}" rows="${String(row[column.name] ?? '').length > 140 ? 5 : 2}" ${(!writable || isNull) ? 'disabled' : ''}>${esc(row[column.name] ?? '')}</textarea></label>`;
+    }).join('')}</div><div class="vdb-form-note">Only changed, editable fields will be saved. Primary keys and protected columns cannot be changed.</div><label class="vdb-option-editor"><span>Type the exact table name <strong>${esc(table)}</strong> to confirm saving</span><input id="vdb-row-confirm-name" type="text" autocomplete="off" spellcheck="false"></label></div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-primary" id="vdb-save-row" disabled>Save changes</button></div>`);
     $$('[data-null-field]', modalContent).forEach(toggle => toggle.addEventListener('change', () => {
       const field = $(`[data-field="${CSS.escape(toggle.dataset.nullField)}"]`, modalContent);
       if (field) field.disabled = toggle.checked;
     }));
-    $('#vdb-save-row', modal)?.addEventListener('click', async event => {
+    const confirmInput = $('#vdb-row-confirm-name', modal);
+    const saveButton = $('#vdb-save-row', modal);
+    confirmInput?.addEventListener('input', () => { saveButton.disabled = confirmInput.value !== table; });
+    saveButton?.addEventListener('click', async event => {
       const button = event.currentTarget;
-      button.disabled = true;
-      button.textContent = 'Saving…';
       const data = {};
       $$('[data-field]', modalContent).forEach(field => {
-        const nullToggle = $(`[data-null-field="${CSS.escape(field.dataset.field)}"]`, modalContent);
-        if (nullToggle?.checked) data[field.dataset.field] = null;
-        else if (!field.disabled) data[field.dataset.field] = field.value;
+        const key = field.dataset.field;
+        if (!editable.includes(key)) return;
+        const nullToggle = $(`[data-null-field="${CSS.escape(key)}"]`, modalContent);
+        const value = nullToggle?.checked ? null : field.value;
+        if (value !== row[key]) data[key] = value;
       });
+      if (!Object.keys(data).length) { showNotice('No changes to save.', 'error'); return; }
+      button.disabled = true;
+      button.textContent = 'Saving…';
       try {
-        await api('/row/update', { method: 'POST', body: JSON.stringify({ table: state.records.table, data, where: rowWhere(row) }) });
+        await api('/row/update', { method: 'POST', body: JSON.stringify({ table, data, where: rowWhere(row), confirmation: confirmInput.value }) });
         closeModal();
         showNotice('Row updated successfully.');
         await loadRecords();
@@ -611,16 +622,32 @@
     });
   }
 
-  async function deleteRow(index) {
+  function deleteRow(index) {
     const row = state.records.rows[index];
+    const table = state.records.table;
     const identity = state.records.primary_key.map(key => `${key}=${row[key]}`).join(', ');
-    if (!window.confirm(`Delete this row from ${state.records.table}?\n\n${identity}\n\nThis cannot be undone.`)) return;
-    try {
-      await api('/row/delete', { method: 'POST', body: JSON.stringify({ table: state.records.table, where: rowWhere(row) }) });
-      showNotice('Row deleted.');
-      if (state.records.rows.length === 1 && state.recordsPage > 1) state.recordsPage -= 1;
-      await loadRecords();
-    } catch (error) { showNotice(error.message, 'error'); }
+    const caution = state.records.mutation?.core_content
+      ? '<div class="vdb-form-note is-warn"><strong>WordPress content</strong><span>Permanent deletion may also remove related WordPress content and metadata. Media attachments must be deleted in the Media Library.</span></div>'
+      : '';
+    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Delete row</span><h2>${esc(table)}</h2><p>${esc(identity)}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${caution}<div class="vdb-danger-box"><strong>Permanent deletion</strong><p>This action cannot be undone. Back up important data first.</p></div><label class="vdb-option-editor"><span>Type the exact table name <strong>${esc(table)}</strong> to confirm deletion</span><input id="vdb-row-delete-confirm-name" type="text" autocomplete="off" spellcheck="false"></label></div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-danger" id="vdb-row-delete-confirm" disabled>Delete row</button></div>`);
+    const confirmInput = $('#vdb-row-delete-confirm-name', modal);
+    const confirmButton = $('#vdb-row-delete-confirm', modal);
+    confirmInput?.addEventListener('input', () => { confirmButton.disabled = confirmInput.value !== table; });
+    confirmButton?.addEventListener('click', async () => {
+      confirmButton.disabled = true;
+      confirmButton.textContent = 'Deleting…';
+      try {
+        await api('/row/delete', { method: 'POST', body: JSON.stringify({ table, where: rowWhere(row), confirmation: confirmInput.value }) });
+        closeModal();
+        showNotice('Row deleted.');
+        if (state.records.rows.length === 1 && state.recordsPage > 1) state.recordsPage -= 1;
+        await loadRecords();
+      } catch (error) {
+        confirmButton.disabled = false;
+        confirmButton.textContent = 'Delete row';
+        showNotice(error.message, 'error');
+      }
+    });
   }
 
   async function initOptions() {
@@ -696,8 +723,8 @@
   function openOptionEditor(option) {
     const criticalGuard = option.critical
       ? `<div class="vdb-danger-box"><strong>Critical WordPress option</strong><p>${esc(option.critical_reason || 'WordPress may rely on this option to run correctly.')}</p></div><label class="vdb-option-editor"><span>Type the exact option name to unlock saving</span><input id="vdb-edit-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`
-      : '';
-    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Edit option</span><h2>${esc(option.name)}</h2><p>${esc(bytes(option.value_bytes))} · autoload: ${esc(option.autoload)}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${criticalGuard}<label class="vdb-option-editor"><span>Option value</span><textarea id="vdb-option-value" rows="12">${esc(option.value)}</textarea></label><label class="vdb-option-editor"><span>Autoload</span><select id="vdb-option-autoload"><option value="preserve">Keep current setting</option><option value="on">Turn autoload on</option><option value="off">Turn autoload off</option></select></label><div class="vdb-form-note">Use this editor for plain values only. Serialized values stay protected from direct editing to avoid corrupting structured WordPress data.</div></div><div class="vdb-modal-footer is-between"><button class="vdb-button is-danger-outline" id="vdb-delete-option-from-editor">Delete option</button><div><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-primary" id="vdb-save-option" ${option.critical ? 'disabled' : ''}>Save option</button></div></div>`);
+      : `<label class="vdb-option-editor"><span>Type the exact option name to unlock saving</span><input id="vdb-edit-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`;
+    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Edit option</span><h2>${esc(option.name)}</h2><p>${esc(bytes(option.value_bytes))} · autoload: ${esc(option.autoload)}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${criticalGuard}<label class="vdb-option-editor"><span>Option value</span><textarea id="vdb-option-value" rows="12">${esc(option.value)}</textarea></label><label class="vdb-option-editor"><span>Autoload</span><select id="vdb-option-autoload"><option value="preserve">Keep current setting</option><option value="on">Turn autoload on</option><option value="off">Turn autoload off</option></select></label><div class="vdb-form-note">Use this editor for plain values only. Serialized values stay protected from direct editing to avoid corrupting structured WordPress data.</div></div><div class="vdb-modal-footer is-between"><button class="vdb-button is-danger-outline" id="vdb-delete-option-from-editor">Delete option</button><div><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-primary" id="vdb-save-option" disabled>Save option</button></div></div>`);
     $('#vdb-delete-option-from-editor', modal)?.addEventListener('click', () => {
       closeModal();
       window.setTimeout(() => openOptionDelete(option), 140);
@@ -719,7 +746,7 @@
           value: $('#vdb-option-value', modal).value,
           autoload: $('#vdb-option-autoload', modal).value,
           force: !!option.critical,
-          confirmation: option.critical ? (confirmInput?.value || '') : '',
+          confirmation: confirmInput?.value || '',
         }) });
         closeModal();
         showNotice('Option updated successfully.');
@@ -736,9 +763,9 @@
     const serializedNote = option.serialized ? '<div class="vdb-form-note is-warn"><strong>Serialized option</strong><span>Deleting is allowed, but the entire structured option will be removed.</span></div>' : '';
     const criticalNote = option.critical
       ? `<div class="vdb-danger-box"><strong>Critical WordPress option</strong><p>${esc(option.critical_reason || 'WordPress may rely on this option to run correctly.')}</p></div><label class="vdb-option-editor"><span>Type the exact option name to unlock deletion</span><input id="vdb-delete-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`
-      : '<div class="vdb-form-note is-warn"><strong>This cannot be undone.</strong><span>Volixta uses WordPress delete_option(), so option caches and deletion hooks are respected.</span></div>';
+      : `<div class="vdb-form-note is-warn"><strong>This cannot be undone.</strong><span>WordPress option caches and deletion hooks are respected.</span></div><label class="vdb-option-editor"><span>Type the exact option name to unlock deletion</span><input id="vdb-delete-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`;
 
-    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Delete option</span><h2>${esc(option.name)}</h2><p>${esc(bytes(option.value_bytes))} · ${option.autoloaded ? 'autoloaded' : 'not autoloaded'}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${criticalNote}${serializedNote}</div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-danger" id="vdb-confirm-delete-option" ${option.critical ? 'disabled' : ''}>Delete option</button></div>`);
+    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Delete option</span><h2>${esc(option.name)}</h2><p>${esc(bytes(option.value_bytes))} · ${option.autoloaded ? 'autoloaded' : 'not autoloaded'}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${criticalNote}${serializedNote}</div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-danger" id="vdb-confirm-delete-option" disabled>Delete option</button></div>`);
 
     const confirmButton = $('#vdb-confirm-delete-option', modal);
     const confirmInput = $('#vdb-delete-option-confirm-name', modal);
@@ -757,7 +784,7 @@
           body: JSON.stringify({
             name: option.name,
             force: !!option.critical,
-            confirmation: option.critical ? (confirmInput?.value || '') : '',
+            confirmation: confirmInput?.value || '',
           }),
         });
         const visibleOptions = $$('[data-option-delete]', $('#vdb-options-root')).length;

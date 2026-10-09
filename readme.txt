@@ -4,7 +4,7 @@ Tags: database manager, database browser, database optimization, database, searc
 Requires at least: 6.2
 Requires PHP: 8.0
 Tested up to: 7.1
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -114,11 +114,15 @@ Volixta Database Manager is intentionally restrictive around destructive operati
 
 == Changelog ==
 
+= 1.0.3 – 2026-10-09 =
+* Added safe editing and deletion for supported WordPress core tables.
+* Added confirmation prompts for database changes and deletions.
+* Strengthened protection of sensitive WordPress data and API credentials.
+
 = 1.0.2 – 2026-10-09 =
 * Improved design consistency across all menus and color palettes.
 * Added the Volixta Ecosystem page to discover and manage other Volixta plugins.
 * Improved responsive layouts and navigation.
-* Added new translatable strings.
 
 = 1.0.1 – 2026-10-05 =
 * Added safeguards to prevent access to sensitive WordPress Connector credentials.

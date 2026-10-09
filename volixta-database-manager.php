@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Volixta Database Manager
  * Description: A focused, modern WordPress database workspace for browsing, filtering, editing and maintaining database tables and options.
- * Version: 1.0.2
+ * Version: 1.0.3
  * Author: HELLO SITE LLC
  * Text Domain: volixta-database-manager
  * Domain Path: /languages

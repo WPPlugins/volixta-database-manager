@@ -162,44 +162,76 @@ final class Volixta_Database_Manager_DB {
         return $relative === 'options' ? 'options' : 'core';
     }
 
-    public function get_table_mutation_policy(string $table): array {
+    /**
+     * Core content is edited using the relevant WordPress APIs. Sensitive core
+     * data, network tables, and other sites' tables remain read-only here.
+     */
+    private function core_content_kind(string $table): string {
         global $wpdb;
+        $supported = [
+            $wpdb->posts => 'post',
+            $wpdb->postmeta => 'postmeta',
+            $wpdb->comments => 'comment',
+            $wpdb->commentmeta => 'commentmeta',
+            $wpdb->termmeta => 'termmeta',
+        ];
+        return $supported[$table] ?? '';
+    }
+
+    public function get_table_mutation_policy(string $table): array {
         $this->table_identifier($table);
         $primary = $this->get_primary_key($table);
         $role = $this->wordpress_table_role($table);
-
-        if ($role !== null) {
-            $is_current_options = $role === 'options' && $table === $wpdb->options;
-            return [
-                'can_update' => false,
-                'can_delete' => false,
-                'reason' => $role === 'options'
-                    ? ($is_current_options
-                        ? 'WordPress options are read-only here. Use Options Explorer so WordPress caches, hooks and critical-option safeguards are respected.'
-                        : 'This is a WordPress options table for another site/context and is read-only in the generic explorer.')
-                    : 'WordPress-managed core tables are read-only in the generic explorer. Mutations must use WordPress APIs or dedicated Volixta tools.',
-                'recommended_view' => $is_current_options ? 'options' : '',
-                'primary_key' => $primary,
-            ];
-        }
-
-        if (!$primary) {
-            return [
-                'can_update' => false,
-                'can_delete' => false,
-                'reason' => 'This table has no reliable primary key.',
-                'recommended_view' => '',
-                'primary_key' => [],
-            ];
-        }
-
-        return [
-            'can_update' => true,
-            'can_delete' => true,
-            'reason' => '',
-            'recommended_view' => '',
-            'primary_key' => $primary,
+        $kind = $this->core_content_kind($table);
+        $allowed = [
+            'post' => [
+                'post_author', 'post_date', 'post_date_gmt', 'post_content',
+                'post_title', 'post_excerpt', 'post_status', 'comment_status',
+                'ping_status', 'post_password', 'post_name', 'to_ping', 'pinged',
+                'post_content_filtered', 'post_parent', 'menu_order',
+            ],
+            'postmeta' => ['meta_value'],
+            'comment' => [
+                'comment_post_ID', 'comment_author', 'comment_author_email',
+                'comment_author_url', 'comment_author_IP', 'comment_date',
+                'comment_date_gmt', 'comment_content', 'comment_karma',
+                'comment_approved', 'comment_agent', 'comment_type',
+                'comment_parent', 'user_id',
+            ],
+            'commentmeta' => ['meta_value'],
+            'termmeta' => ['meta_value'],
         ];
+        $can_mutate = (bool) $primary && ($role === null || $kind !== '');
+        $reason = '';
+        if (!$primary) {
+            $reason = 'This table has no reliable primary key.';
+        } elseif ($role === 'options') {
+            $reason = 'WordPress options are read-only in Table Explorer. Use Options Explorer, which protects credentials and WordPress option caches.';
+        } elseif ($role !== null && $kind === '') {
+            $reason = 'This WordPress core/system table is protected. Edit its records through the dedicated WordPress interface.';
+        }
+        $editable = $kind !== '' ? $allowed[$kind] : array_keys($this->column_map($table));
+        $editable = array_values(array_diff($editable, $primary));
+        foreach ($this->get_columns($table) as $col) {
+            if (str_contains(strtolower((string) ($col['extra'] ?? '')), 'generated')) {
+                $editable = array_values(array_diff($editable, [(string) $col['name']]));
+            }
+        }
+        return [
+            'can_update' => $can_mutate && !empty($editable),
+            'can_delete' => $can_mutate,
+            'reason' => $reason,
+            'recommended_view' => $role === 'options' ? 'options' : '',
+            'primary_key' => $primary,
+            'editable_columns' => $can_mutate ? $editable : [],
+            'core_content' => $kind !== '',
+        ];
+    }
+
+    private function assert_row_confirmation(string $table, string $confirmation): void {
+        if (!hash_equals($table, $confirmation)) {
+            throw new RuntimeException('Type the exact table name to confirm this operation.');
+        }
     }
 
     private function assert_generic_mutation_allowed(string $table, string $operation): void {
@@ -707,28 +739,96 @@ final class Volixta_Database_Manager_DB {
         return $normalized;
     }
 
-    public function update_row(string $table, array $data, array $where): int|false {
+    public function update_row(string $table, array $data, array $where, string $confirmation = ''): int|false {
         global $wpdb;
         $this->table_identifier($table);
         $this->assert_generic_mutation_allowed($table, 'update');
+        $this->assert_row_confirmation($table, $confirmation);
+        $policy = $this->get_table_mutation_policy($table);
+        $where = $this->normalize_where($table, $where);
         $column_map = $this->column_map($table);
         $clean = [];
         foreach ($data as $key => $value) {
-            if (!is_string($key) || !isset($column_map[$key])) continue;
-            if (str_contains(strtolower((string) ($column_map[$key]['extra'] ?? '')), 'generated')) continue;
-            $clean[$key] = is_scalar($value) || $value === null ? $value : wp_json_encode($value);
+            if (!is_string($key) || !isset($column_map[$key]) || !in_array($key, $policy['editable_columns'], true)) {
+                throw new RuntimeException('A protected or unknown column cannot be edited.');
+            }
+            if (!is_scalar($value) && $value !== null) {
+                throw new RuntimeException('Invalid column value.');
+            }
+            $clean[$key] = $value;
         }
         if (!$clean) throw new RuntimeException('No editable columns were supplied.');
-        return $wpdb->update($table, $clean, $this->normalize_where($table, $where));
+
+        $kind = $this->core_content_kind($table);
+        if ($kind === 'post') {
+            $id = (int) ($where['ID'] ?? 0);
+            if (!$id || !get_post($id)) throw new RuntimeException('Post not found.');
+            // WordPress unslashes post data internally; slash it first to preserve literal backslashes.
+            $result = wp_update_post(array_merge(['ID' => $id], wp_slash($clean)), true);
+            if (is_wp_error($result)) throw new RuntimeException(esc_html($result->get_error_message()));
+            return $result ? 1 : false;
+        }
+        if ($kind === 'comment') {
+            $id = (int) ($where['comment_ID'] ?? 0);
+            if (!$id || !get_comment($id)) throw new RuntimeException('Comment not found.');
+            $result = wp_update_comment(array_merge(['comment_ID' => $id], wp_slash($clean)), true);
+            if (is_wp_error($result)) throw new RuntimeException(esc_html($result->get_error_message()));
+            return $result === false ? false : 1;
+        }
+        if (in_array($kind, ['postmeta', 'commentmeta', 'termmeta'], true)) {
+            $meta_type = substr($kind, 0, -4);
+            $meta_id = (int) ($where['meta_id'] ?? 0);
+            if ($meta_id < 1 || !get_metadata_by_mid($meta_type, $meta_id)) {
+                throw new RuntimeException('Metadata row not found.');
+            }
+            // The API serializes its input. Passing a serialized SQL value to it
+            // would double-serialize and corrupt structured metadata.
+            $stored = $wpdb->get_var($wpdb->prepare(
+                'SELECT meta_value FROM %i WHERE meta_id = %d LIMIT 1',
+                $table,
+                $meta_id
+            ));
+            if (is_serialized((string) $stored) || is_serialized((string) $clean['meta_value'])) {
+                throw new RuntimeException('Serialized metadata cannot be edited in Table Explorer.');
+            }
+            $value = $clean['meta_value'];
+            $success = update_metadata_by_mid($meta_type, $meta_id, wp_slash($value));
+            return $success ? 1 : 0;
+        }
+        return $wpdb->update($table, $clean, $where);
     }
 
-    public function delete_row(string $table, array $where): int|false {
+    public function delete_row(string $table, array $where, string $confirmation = ''): int|false {
         global $wpdb;
         $this->table_identifier($table);
         $this->assert_generic_mutation_allowed($table, 'delete');
-        return $wpdb->delete($table, $this->normalize_where($table, $where));
+        $this->assert_row_confirmation($table, $confirmation);
+        $where = $this->normalize_where($table, $where);
+        $kind = $this->core_content_kind($table);
+        if ($kind === 'post') {
+            $id = (int) ($where['ID'] ?? 0);
+            $post = $id ? get_post($id) : null;
+            if (!$post) throw new RuntimeException('Post not found.');
+            if ($post->post_type === 'attachment') {
+                throw new RuntimeException('Attachments must be deleted through the WordPress Media Library.');
+            }
+            return wp_delete_post($id, true) ? 1 : false;
+        }
+        if ($kind === 'comment') {
+            $id = (int) ($where['comment_ID'] ?? 0);
+            if (!$id || !get_comment($id)) throw new RuntimeException('Comment not found.');
+            return wp_delete_comment($id, true) ? 1 : false;
+        }
+        if (in_array($kind, ['postmeta', 'commentmeta', 'termmeta'], true)) {
+            $meta_type = substr($kind, 0, -4);
+            $id = (int) ($where['meta_id'] ?? 0);
+            if (!$id || !get_metadata_by_mid($meta_type, $id)) {
+                throw new RuntimeException('Metadata row not found.');
+            }
+            return delete_metadata_by_mid($meta_type, $id) ? 1 : false;
+        }
+        return $wpdb->delete($table, $where);
     }
-
 
     public function table_action(string $table, string $action, string $confirmation = ''): array {
         global $wpdb;
@@ -901,7 +1001,10 @@ final class Volixta_Database_Manager_DB {
             throw new RuntimeException('Serialized options are read-only in this version for safety.');
         }
         $safety = $this->option_safety($name);
-        if ($safety['critical'] && (!$force || !hash_equals($name, $confirmation))) {
+        if (!hash_equals($name, $confirmation)) {
+            throw new RuntimeException('Type the exact option name to confirm this change.');
+        }
+        if ($safety['critical'] && !$force) {
             throw new RuntimeException('This is a critical WordPress option. Confirm its exact name before editing.');
         }
 
@@ -958,7 +1061,10 @@ final class Volixta_Database_Manager_DB {
         if (!is_array($current)) throw new RuntimeException('Option not found.');
 
         $safety = $this->option_safety($name);
-        if ($safety['critical'] && (!$force || !hash_equals($name, $confirmation))) {
+        if (!hash_equals($name, $confirmation)) {
+            throw new RuntimeException('Type the exact option name to confirm this change.');
+        }
+        if ($safety['critical'] && !$force) {
             throw new RuntimeException('This is a critical WordPress option. Confirm its exact name before deletion.');
         }
 
