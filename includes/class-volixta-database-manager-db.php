@@ -4,6 +4,107 @@ if (!defined('ABSPATH')) exit;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- This class is an intentional database-management/inspection layer. It must query live database state directly; caching these reads would make table, option, cleanup and maintenance results stale or misleading.
 
 final class Volixta_Database_Manager_DB {
+    /**
+     * Defensive matching for credential identifiers used by WordPress and plugins.
+     * This is deliberately conservative: these values belong in their provider's
+     * settings screen, not in a general-purpose database browser.
+     * The expression is shared by the PHP checks and SQL result filtering.
+     */
+    private const SENSITIVE_IDENTIFIER_PATTERN = '(api[_-]?keys?|client[_-]?secret|consumer[_-]?key|consumer[_-]?secret|private[_-]?key|activation[_-]?key|reset[_-]?key|access[_-]?tokens?|refresh[_-]?tokens?|password|passwd|user[_-]?pass|credential|(^|[_-])(secrets?|tokens?|authorization|auth[_-]?key|session[_-]?key|license[_-]?key)([_-]|$))';
+
+    /**
+     * An allowlist rather than a blacklist controls which WordPress option values
+     * can be sent to the browser. Third-party settings are undisclosed by default,
+     * even when they have innocent names (e.g. my_plugin_settings).
+     * This is intentionally NOT a list of options that can bypass credential checks.
+     */
+    private const PUBLIC_OPTION_NAMES = [
+        'blogname', 'blogdescription', 'siteurl', 'home', 'admin_email',
+        'date_format', 'time_format', 'timezone_string', 'gmt_offset',
+        'start_of_week', 'posts_per_page', 'posts_per_rss',
+        'rss_use_excerpt', 'default_comment_status', 'default_ping_status',
+        'blog_public', 'show_on_front', 'page_on_front', 'page_for_posts',
+        'permalink_structure', 'category_base', 'tag_base',
+        'uploads_use_yearmonth_folders', 'thumbnail_size_w', 'thumbnail_size_h',
+        'thumbnail_crop', 'medium_size_w', 'medium_size_h',
+        'large_size_w', 'large_size_h', 'avatar_default', 'avatar_rating',
+        'show_avatars', 'use_smilies', 'require_name_email', 'comment_moderation',
+        'comments_per_page', 'default_comments_page', 'thread_comments',
+        'thread_comments_depth', 'close_comments_for_old_posts',
+        'close_comments_days_old', 'links_updated_date_format', 'WPLANG',
+    ];
+
+    /** Only routine, documented WordPress metadata is displayed/edited. */
+    private const PUBLIC_META_NAMES = [
+        '_thumbnail_id', '_edit_last', '_edit_lock', '_wp_page_template',
+        '_wp_attachment_image_alt',
+    ];
+
+    private const REDACTED_VALUE = '[Protected]';
+
+    private function public_option_name(string $name): bool {
+        return !$this->is_protected_option_name($name)
+            && in_array($name, self::PUBLIC_OPTION_NAMES, true);
+    }
+
+    private function public_meta_name(string $name): bool {
+        return !$this->is_sensitive_identifier($name)
+            && in_array($name, self::PUBLIC_META_NAMES, true);
+    }
+
+    /**
+     * A known-safe key can still contain a secret/JSON/serialized payload after
+     * another extension has overwritten it. Such values are never returned.
+     */
+    private function is_safe_public_scalar(string $value, bool $enforce_size = true): bool {
+        if (($enforce_size && strlen($value) > 2048) || is_serialized($value)) return false;
+        $trimmed = ltrim($value);
+        if ($trimmed !== '' && ($trimmed[0] === '{' || $trimmed[0] === '[')) return false;
+        if (preg_match('~-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:bearer\s+[a-z0-9._-]+|sk-[a-z0-9_-]{12,}|gh[pousr]_[a-z0-9_]{12,}|xox[baprs]-[a-z0-9-]+)\b~i', $value)) return false;
+        if (preg_match('~[\"\']?(?:api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|password|private[_-]?key|authorization)[\"\']?\s*[:=]~i', $value)) return false;
+        return true;
+    }
+
+    /** Recognize common key/value schemas without relying on the table name. */
+    private function key_value_fields(array $column_map): array {
+        foreach ([
+            ['option_name', 'option_value'], ['meta_key', 'meta_value'],
+            ['setting_name', 'setting_value'], ['config_key', 'config_value'],
+            ['name', 'value'], ['key', 'value'],
+        ] as $pair) {
+            if (isset($column_map[$pair[0]], $column_map[$pair[1]])) return $pair;
+        }
+        return [];
+    }
+
+    /** Database column policy shared by projection, filtering and mutations. */
+    private function protected_column_names(array $column_map): array {
+        $names = array_keys($column_map);
+        $pair = $this->key_value_fields($column_map);
+        return array_values(array_filter($names, function (string $name) use ($column_map, $pair): bool {
+            if ($this->is_sensitive_identifier($name)) return true;
+            if ($pair && $name === $pair[1]) return true;
+            $type = strtolower((string) ($column_map[$name]['type'] ?? ''));
+            // JSON/configuration payloads in unfamiliar plugin tables cannot be
+            // assumed public just because the column name isn't 'api_key'.
+            if (str_contains($type, 'json')) return true;
+            return preg_match('~(^|[_-])(settings?|config(?:uration)?|payload|credentials?|secrets?)([_-]|$)~i', $name) === 1;
+        }));
+    }
+
+    private function is_sensitive_identifier(string $name): bool {
+        return preg_match('~' . self::SENSITIVE_IDENTIFIER_PATTERN . '~i', $name) === 1;
+    }
+
+    private function is_protected_option_name(string $name): bool {
+        // Protect both the default namespace and custom connector setting names.
+        if (str_starts_with(strtolower($name), 'connectors_')) return true;
+        foreach ($this->connector_credential_option_names() as $registered_name) {
+            if (strcasecmp($name, $registered_name) === 0) return true;
+        }
+        return $this->is_sensitive_identifier($name);
+    }
+
     public function get_table_names(): array {
         global $wpdb;
         $tables = $wpdb->get_col('SHOW TABLES');
@@ -53,37 +154,42 @@ final class Volixta_Database_Manager_DB {
      * Detects WordPress-managed connector credential options without reading them.
      */
     private function is_connector_credential_option(string $name): bool {
-        if (in_array($name, $this->connector_credential_option_names(), true)) return true;
-
-        // Keep a defensive fallback for the complete WordPress Connectors
-        // namespace. This also protects future generated credential suffixes.
-        return str_starts_with($name, 'connectors_');
+        return $this->is_protected_option_name($name);
     }
 
     /**
      * Builds a prepared SQL condition matching WordPress-managed connector credentials.
      * The result contains no request-controlled SQL syntax.
      */
-    private function connector_credential_sql_condition(): string {
+    private function connector_credential_sql_condition(string $name_column = 'option_name'): string {
         global $wpdb;
 
         $conditions = [
             $wpdb->prepare(
-                'option_name LIKE %s',
+                'LOWER(%i) LIKE %s',
+                $name_column,
                 $wpdb->esc_like('connectors_') . '%'
             ),
         ];
+
+        // Avoid exposing password/token/API-key options from other plugins too.
+        // MySQL/MariaDB REGEXP is supported on the minimum WordPress database versions.
+        $conditions[] = $wpdb->prepare(
+            'LOWER(%i) REGEXP %s',
+            $name_column,
+            self::SENSITIVE_IDENTIFIER_PATTERN
+        );
 
         $registered = $this->connector_credential_option_names();
         if ($registered) {
             $registered_sql = '';
             foreach ($registered as $setting_name) {
-                $value_sql = $wpdb->prepare('%s', $setting_name);
+                $value_sql = $wpdb->prepare('%s', strtolower($setting_name));
                 $registered_sql = $registered_sql === ''
                     ? $value_sql
                     : sprintf('%s, %s', $registered_sql, $value_sql);
             }
-            $conditions[] = sprintf('option_name IN (%s)', $registered_sql);
+            $conditions[] = sprintf('LOWER(%s) IN (%s)', $wpdb->prepare('%i', $name_column), $registered_sql);
         }
 
         return '(' . implode(' OR ', $conditions) . ')';
@@ -92,7 +198,7 @@ final class Volixta_Database_Manager_DB {
     private function assert_option_is_not_connector_credential(string $name): void {
         if ($this->is_connector_credential_option($name)) {
             throw new RuntimeException(
-                'WordPress Connector credentials are protected. Manage them from the WordPress Connectors settings screen.'
+                'Sensitive credentials are protected. Manage them from their original settings screen.'
             );
         }
     }
@@ -113,7 +219,7 @@ final class Volixta_Database_Manager_DB {
                 'type' => (string) ($row['Type'] ?? ''),
                 'nullable' => strtoupper((string) ($row['Null'] ?? '')) === 'YES',
                 'key' => (string) ($row['Key'] ?? ''),
-                'default' => $row['Default'] ?? null,
+                'default' => null, // SQL defaults may themselves be credentials.
                 'extra' => (string) ($row['Extra'] ?? ''),
             ];
         }
@@ -201,10 +307,15 @@ final class Volixta_Database_Manager_DB {
             'commentmeta' => ['meta_value'],
             'termmeta' => ['meta_value'],
         ];
-        $can_mutate = (bool) $primary && ($role === null || $kind !== '');
+        $is_unknown_key_value = $role === null && $this->key_value_fields($this->column_map($table));
+        $can_mutate = (bool) $primary && ($role === null || $kind !== '')
+            && !$is_unknown_key_value
+            && !array_intersect($primary, $this->protected_column_names($this->column_map($table)));
         $reason = '';
         if (!$primary) {
             $reason = 'This table has no reliable primary key.';
+        } elseif ($is_unknown_key_value) {
+            $reason = 'Unrecognized key/value configuration tables are read-only to protect third-party credentials.';
         } elseif ($role === 'options') {
             $reason = 'WordPress options are read-only in Table Explorer. Use Options Explorer, which protects credentials and WordPress option caches.';
         } elseif ($role !== null && $kind === '') {
@@ -212,6 +323,13 @@ final class Volixta_Database_Manager_DB {
         }
         $editable = $kind !== '' ? $allowed[$kind] : array_keys($this->column_map($table));
         $editable = array_values(array_diff($editable, $primary));
+        $protected_for_edits = $this->protected_column_names($this->column_map($table));
+        if (in_array($kind, ['postmeta', 'commentmeta', 'termmeta'], true)) {
+            // Only rows with a public meta_key may edit meta_value (verified again
+            // by the server, after looking up the row's primary key).
+            $protected_for_edits = array_values(array_diff($protected_for_edits, ['meta_value']));
+        }
+        $editable = array_values(array_diff($editable, $protected_for_edits));
         foreach ($this->get_columns($table) as $col) {
             if (str_contains(strtolower((string) ($col['extra'] ?? '')), 'generated')) {
                 $editable = array_values(array_diff($editable, [(string) $col['name']]));
@@ -582,6 +700,7 @@ final class Volixta_Database_Manager_DB {
             $column_map[(string) $column['name']] = $column;
         }
         $column_names = array_keys($column_map);
+        $protected_columns = $this->protected_column_names($column_map);
 
         /*
          * Build the WHERE clause from independently prepared fragments. Operators
@@ -589,16 +708,25 @@ final class Volixta_Database_Manager_DB {
          * %s, so no request data is ever treated as SQL syntax.
          */
         $where_sql = '';
-        if ($this->wordpress_table_role($table) === 'options') {
-            // Never expose WordPress-managed connector credentials through the generic table browser.
+        if (isset($column_map['option_name'], $column_map['option_value'])) {
+            // Never expose credential options, including in copied or custom options tables.
             $where_sql = sprintf(' WHERE NOT %s', $this->connector_credential_sql_condition());
+        }
+        $key_value_pair = $this->key_value_fields($column_map);
+        if ($key_value_pair && $key_value_pair[0] !== 'option_name') {
+            // For copied metadata and unfamiliar plugin key/value tables, do
+            // not let a credential row appear through a custom column name.
+            $sensitive_entry = $this->connector_credential_sql_condition($key_value_pair[0]);
+            $where_sql .= $where_sql === ''
+                ? sprintf(' WHERE NOT %s', $sensitive_entry)
+                : sprintf(' AND NOT %s', $sensitive_entry);
         }
         foreach ($filters as $filter) {
             if (!is_array($filter)) continue;
             $column = isset($filter['column']) ? sanitize_text_field((string) $filter['column']) : '';
             $operator = strtoupper(trim((string) ($filter['operator'] ?? '=')));
             $value = $filter['value'] ?? '';
-            if (!isset($column_map[$column])) continue;
+            if (!isset($column_map[$column]) || in_array($column, $protected_columns, true)) continue;
 
             $clause = '';
             if ($operator === 'IS NULL') {
@@ -659,7 +787,8 @@ final class Volixta_Database_Manager_DB {
             $search_sql = '';
             foreach ($column_map as $name => $meta) {
                 $type = strtolower((string) ($meta['type'] ?? ''));
-                if (!preg_match('/char|text|json|enum|set/', $type)) continue;
+                if (!preg_match('/char|text|json|enum|set/', $type)
+                    || in_array($name, $protected_columns, true)) continue;
 
                 $search_clause = $wpdb->prepare(
                     '%i LIKE %s',
@@ -691,15 +820,42 @@ final class Volixta_Database_Manager_DB {
         $total = (int) $wpdb->get_var($count_sql);
 
         $order_sql = '';
-        if ($order_by !== '' && in_array($order_by, $column_names, true)) {
+        if ($order_by !== '' && in_array($order_by, $column_names, true)
+            && !in_array($order_by, $protected_columns, true)) {
             $order_column_sql = $wpdb->prepare('%i', $order_by);
             $order_sql = strtoupper($order) === 'DESC'
                 ? sprintf(' ORDER BY %s DESC', $order_column_sql)
                 : sprintf(' ORDER BY %s ASC', $order_column_sql);
         }
 
+        // Explicit projection: sensitive columns are constant placeholders and
+        // NEVER retrieved by SELECT * (even on a direct REST request).
+        $select = [];
+        foreach ($column_names as $column) {
+            $column_sql = $wpdb->prepare('%i', $column);
+            if ($column === 'meta_value' && isset($column_map['meta_key'])) {
+                // A narrow allowlist of routine metadata can be browsed. The DB
+                // does not select arbitrary meta_value payloads, including JSON
+                // objects or serialized credentials under neutral names.
+                $allowed_meta_sql = implode(', ', array_map(
+                    fn(string $name): string => $wpdb->prepare('%s', $name),
+                    self::PUBLIC_META_NAMES
+                ));
+                $select[] = sprintf(
+                    'CASE WHEN meta_key IN (%s) AND LENGTH(meta_value) <= 2048 THEN meta_value ELSE %s END AS %s',
+                    $allowed_meta_sql,
+                    $wpdb->prepare('%s', self::REDACTED_VALUE),
+                    $column_sql
+                );
+            } else {
+                $select[] = in_array($column, $protected_columns, true)
+                    ? sprintf('%s AS %s', $wpdb->prepare('%s', self::REDACTED_VALUE), $column_sql)
+                    : $column_sql;
+            }
+        }
         $data_sql = sprintf(
-            'SELECT * FROM %s%s%s LIMIT %d OFFSET %d',
+            'SELECT %s FROM %s%s%s LIMIT %d OFFSET %d',
+            implode(', ', $select),
             $table_sql,
             $where_sql,
             $order_sql,
@@ -709,9 +865,35 @@ final class Volixta_Database_Manager_DB {
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Query uses only pre-prepared/validated SQL fragments and bounded integers; no raw request value is concatenated here.
         $rows = $wpdb->get_results($data_sql, ARRAY_A);
         $rows = is_array($rows) ? $rows : [];
+        foreach ($rows as &$row) {
+            foreach ($row as $column => &$value) {
+                if ($column === 'meta_value' && isset($column_map['meta_key'])) {
+                    if (!$this->public_meta_name((string) ($row['meta_key'] ?? ''))
+                        || !is_string($value) || !$this->is_safe_public_scalar($value)) {
+                        $value = self::REDACTED_VALUE;
+                    }
+                } elseif (in_array($column, $protected_columns, true)) {
+                    $value = self::REDACTED_VALUE;
+                } elseif (is_string($value) && !$this->is_safe_public_scalar($value, false)) {
+                    // Defense in depth for unrecognized secrets in ordinary fields.
+                    $value = self::REDACTED_VALUE;
+                }
+            }
+            unset($value);
+        }
+        unset($row);
 
         $mutation = $this->get_table_mutation_policy($table);
+        $protected_rows = [];
+        $core_kind = $this->core_content_kind($table);
+        foreach ($rows as $index => $row) {
+            $protected_rows[$index] = (bool) $key_value_pair && (
+                !in_array($core_kind, ['postmeta', 'commentmeta', 'termmeta'], true)
+                || !$this->public_meta_name((string) ($row[$key_value_pair[0]] ?? ''))
+            );
+        }
         return [
+            'protected_rows' => $protected_rows,
             'table' => $table,
             'columns' => $columns,
             'primary_key' => $mutation['primary_key'],
@@ -739,6 +921,40 @@ final class Volixta_Database_Manager_DB {
         return $normalized;
     }
 
+    /**
+     * Avoid a direct REST request targeting a hidden secret in a key/value table.
+     * WHERE identifiers are actual primary-key columns and every value is prepared.
+     */
+    private function assert_row_does_not_target_sensitive_entry(string $table, array $where, array $column_map): void {
+        global $wpdb;
+        $pair = $this->key_value_fields($column_map);
+        if (!$pair) return;
+        $key_column = $pair[0];
+
+        $clauses = [];
+        foreach ($where as $field => $value) {
+            $clauses[] = $value === null
+                ? $wpdb->prepare('%i IS NULL', $field)
+                : $wpdb->prepare('%i = %s', $field, (string) $value);
+        }
+        if (!$clauses) throw new RuntimeException('Missing primary key.');
+        $sql = sprintf(
+            'SELECT %s FROM %s WHERE %s LIMIT 1',
+            $wpdb->prepare('%i', $key_column),
+            $wpdb->prepare('%i', $table),
+            implode(' AND ', $clauses)
+        );
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Identifiers and values are prepared above.
+        $name = $wpdb->get_var($sql);
+        if (!is_string($name)) return;
+        $kind = $this->core_content_kind($table);
+        $protected = !in_array($kind, ['postmeta', 'commentmeta', 'termmeta'], true)
+            || !$this->public_meta_name($name);
+        if ($protected) {
+            throw new RuntimeException('This protected configuration entry cannot be modified through Table Explorer.');
+        }
+    }
+
     public function update_row(string $table, array $data, array $where, string $confirmation = ''): int|false {
         global $wpdb;
         $this->table_identifier($table);
@@ -747,6 +963,7 @@ final class Volixta_Database_Manager_DB {
         $policy = $this->get_table_mutation_policy($table);
         $where = $this->normalize_where($table, $where);
         $column_map = $this->column_map($table);
+        $this->assert_row_does_not_target_sensitive_entry($table, $where, $column_map);
         $clean = [];
         foreach ($data as $key => $value) {
             if (!is_string($key) || !isset($column_map[$key]) || !in_array($key, $policy['editable_columns'], true)) {
@@ -758,6 +975,11 @@ final class Volixta_Database_Manager_DB {
             $clean[$key] = $value;
         }
         if (!$clean) throw new RuntimeException('No editable columns were supplied.');
+        foreach ($clean as $key => $value) {
+            if (is_string($value) && !$this->is_safe_public_scalar($value, false)) {
+                throw new RuntimeException('Structured or credential-like values cannot be edited in Table Explorer.');
+            }
+        }
 
         $kind = $this->core_content_kind($table);
         if ($kind === 'post') {
@@ -778,8 +1000,10 @@ final class Volixta_Database_Manager_DB {
         if (in_array($kind, ['postmeta', 'commentmeta', 'termmeta'], true)) {
             $meta_type = substr($kind, 0, -4);
             $meta_id = (int) ($where['meta_id'] ?? 0);
-            if ($meta_id < 1 || !get_metadata_by_mid($meta_type, $meta_id)) {
-                throw new RuntimeException('Metadata row not found.');
+            $metadata = $meta_id > 0 ? get_metadata_by_mid($meta_type, $meta_id) : false;
+            if (!$metadata) throw new RuntimeException('Metadata row not found.');
+            if (!$this->public_meta_name((string) ($metadata->meta_key ?? ''))) {
+                throw new RuntimeException('Protected metadata cannot be changed in Table Explorer.');
             }
             // The API serializes its input. Passing a serialized SQL value to it
             // would double-serialize and corrupt structured metadata.
@@ -788,7 +1012,7 @@ final class Volixta_Database_Manager_DB {
                 $table,
                 $meta_id
             ));
-            if (is_serialized((string) $stored) || is_serialized((string) $clean['meta_value'])) {
+            if (!$this->is_safe_public_scalar((string) $stored) || !$this->is_safe_public_scalar((string) $clean['meta_value'])) {
                 throw new RuntimeException('Serialized metadata cannot be edited in Table Explorer.');
             }
             $value = $clean['meta_value'];
@@ -804,6 +1028,7 @@ final class Volixta_Database_Manager_DB {
         $this->assert_generic_mutation_allowed($table, 'delete');
         $this->assert_row_confirmation($table, $confirmation);
         $where = $this->normalize_where($table, $where);
+        $this->assert_row_does_not_target_sensitive_entry($table, $where, $this->column_map($table));
         $kind = $this->core_content_kind($table);
         if ($kind === 'post') {
             $id = (int) ($where['ID'] ?? 0);
@@ -822,8 +1047,13 @@ final class Volixta_Database_Manager_DB {
         if (in_array($kind, ['postmeta', 'commentmeta', 'termmeta'], true)) {
             $meta_type = substr($kind, 0, -4);
             $id = (int) ($where['meta_id'] ?? 0);
-            if (!$id || !get_metadata_by_mid($meta_type, $id)) {
-                throw new RuntimeException('Metadata row not found.');
+            $metadata = $id > 0 ? get_metadata_by_mid($meta_type, $id) : false;
+            if (!$metadata) throw new RuntimeException('Metadata row not found.');
+            $old_value = $metadata->meta_value ?? null;
+            if (!$this->public_meta_name((string) ($metadata->meta_key ?? ''))
+                || !is_scalar($old_value)
+                || !$this->is_safe_public_scalar((string) $old_value)) {
+                throw new RuntimeException('Protected metadata cannot be deleted in Table Explorer.');
             }
             return delete_metadata_by_mid($meta_type, $id) ? 1 : false;
         }
@@ -898,18 +1128,17 @@ final class Volixta_Database_Manager_DB {
     public function get_options(string $search, string $scope, string $autoload, int $page, int $per_page): array {
         global $wpdb;
         $search = trim($search);
-        $scope = in_array($scope, ['name', 'all'], true) ? $scope : 'name';
+        // Value-based searching can reveal hidden secrets through a match oracle.
+        $scope = 'name';
         $autoload = in_array($autoload, ['all', 'on', 'off'], true) ? $autoload : 'all';
         $on_values = ['yes', 'on', 'auto-on', 'auto'];
 
-        // Connector API credentials are intentionally excluded from this workspace.
-        // Their raw values must only be handled by WordPress' dedicated Connectors APIs/UI.
+        // Credential options (including WordPress Connectors' keys) are excluded.
+        // Their values must be handled by the relevant provider's settings UI.
         $where_sql = sprintf(' WHERE NOT %s', $this->connector_credential_sql_condition());
         if ($search !== '') {
             $like = '%' . $wpdb->esc_like($search) . '%';
-            $search_sql = $scope === 'all'
-                ? $wpdb->prepare('(option_name LIKE %s OR option_value LIKE %s)', $like, $like)
-                : $wpdb->prepare('option_name LIKE %s', $like);
+            $search_sql = $wpdb->prepare('option_name LIKE %s', $like);
             $where_sql = sprintf('%s AND %s', $where_sql, $search_sql);
         }
 
@@ -941,9 +1170,21 @@ final class Volixta_Database_Manager_DB {
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Query uses only pre-prepared/validated SQL fragments and bounded integers; no raw request value is concatenated here.
         $total = (int) $wpdb->get_var($count_sql);
 
+        // Only a small documented set of plain public WP options can have
+        // their value selected. Other settings (including nested credentials)
+        // never enter the browser response, even under an innocent name.
+        $public_name_sql = implode(', ', array_map(
+            fn(string $name): string => $wpdb->prepare('%s', $name),
+            self::PUBLIC_OPTION_NAMES
+        ));
+        $value_projection = sprintf(
+            'CASE WHEN option_name IN (%s) AND LENGTH(option_value) <= 2048 THEN option_value ELSE NULL END',
+            $public_name_sql
+        );
         $data_sql = sprintf(
-            'SELECT option_id, option_name, option_value, autoload, LENGTH(option_value) AS value_bytes
+            'SELECT option_id, option_name, %s AS visible_value, autoload, LENGTH(option_value) AS value_bytes
              FROM %s%s ORDER BY option_name ASC LIMIT %d OFFSET %d',
+            $value_projection,
             $table_sql,
             $where_sql,
             $per_page,
@@ -955,20 +1196,28 @@ final class Volixta_Database_Manager_DB {
 
         $items = [];
         foreach ($rows as $row) {
-            $raw = (string) ($row['option_value'] ?? '');
+            $name = (string) ($row['option_name'] ?? '');
+            $candidate = $row['visible_value'] ?? null;
+            $visible = $this->public_option_name($name)
+                && is_string($candidate)
+                && $this->is_safe_public_scalar($candidate);
+            $raw = $visible ? $candidate : '';
             $items[] = [
                 'id' => (int) ($row['option_id'] ?? 0),
-                'name' => (string) ($row['option_name'] ?? ''),
-                'value' => $raw,
-                'preview' => function_exists('mb_substr')
-                    ? mb_substr(preg_replace('/\s+/', ' ', $raw) ?? $raw, 0, 220)
-                    : substr(preg_replace('/\s+/', ' ', $raw) ?? $raw, 0, 220),
+                'name' => $name,
+                'value' => $visible ? $raw : null,
+                'preview' => $visible
+                    ? (function_exists('mb_substr')
+                        ? mb_substr(preg_replace('/\s+/', ' ', $raw) ?? $raw, 0, 220)
+                        : substr(preg_replace('/\s+/', ' ', $raw) ?? $raw, 0, 220))
+                    : self::REDACTED_VALUE,
+                'value_visible' => $visible,
                 'autoload' => (string) ($row['autoload'] ?? ''),
                 'autoloaded' => in_array((string) ($row['autoload'] ?? ''), $on_values, true),
                 'value_bytes' => (int) ($row['value_bytes'] ?? 0),
-                'serialized' => is_serialized($raw),
-                'critical' => $this->option_safety((string) ($row['option_name'] ?? ''))['critical'],
-                'critical_reason' => $this->option_safety((string) ($row['option_name'] ?? ''))['reason'],
+                'serialized' => $visible && is_serialized($raw),
+                'critical' => $this->option_safety($name)['critical'],
+                'critical_reason' => $this->option_safety($name)['reason'],
             ];
         }
 
@@ -987,6 +1236,9 @@ final class Volixta_Database_Manager_DB {
         $name = trim($name);
         if ($name === '') throw new InvalidArgumentException('Missing option name.');
         $this->assert_option_is_not_connector_credential($name);
+        if (!$this->public_option_name($name) || !$this->is_safe_public_scalar($value)) {
+            throw new RuntimeException('This setting has a protected or unrecognized value. Manage it through its original settings screen.');
+        }
 
         $current = $wpdb->get_row(
             $wpdb->prepare(
@@ -997,7 +1249,7 @@ final class Volixta_Database_Manager_DB {
             ARRAY_A
         );
         if (!is_array($current)) throw new RuntimeException('Option not found.');
-        if (is_serialized((string) $current['option_value'])) {
+        if (!$this->is_safe_public_scalar((string) $current['option_value'])) {
             throw new RuntimeException('Serialized options are read-only in this version for safety.');
         }
         $safety = $this->option_safety($name);
@@ -1052,7 +1304,7 @@ final class Volixta_Database_Manager_DB {
 
         $current = $wpdb->get_row(
             $wpdb->prepare(
-                'SELECT option_name, option_value, autoload FROM %i WHERE option_name = %s LIMIT 1',
+                'SELECT option_name, autoload FROM %i WHERE option_name = %s LIMIT 1',
                 $wpdb->options,
                 $name
             ),
@@ -1084,7 +1336,7 @@ final class Volixta_Database_Manager_DB {
             'success' => true,
             'name' => $name,
             'critical' => (bool) $safety['critical'],
-            'serialized' => is_serialized((string) ($current['option_value'] ?? '')),
+            'serialized' => false, // The payload is intentionally not read.
         ];
     }
 

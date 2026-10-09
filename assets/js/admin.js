@@ -468,7 +468,7 @@
       <div id="vdb-filter-panel" class="vdb-filter-panel" hidden></div>
       <div class="vdb-table-scroll vdb-records-scroll">
         <table class="vdb-data-table is-records"><thead><tr>${visibleColumns.map(column => `<th><button class="vdb-sort-button ${state.orderBy === column.name ? 'is-active' : ''}" data-sort="${attr(column.name)}"><span>${esc(column.name)}</span>${state.orderBy === column.name ? `<b>${state.order === 'ASC' ? '↑' : '↓'}</b>` : ''}</button><small>${esc(column.type)}</small></th>`).join('')}${canMutate ? '<th class="vdb-actions-col">Actions</th>' : ''}</tr></thead><tbody>
-          ${data.rows.length ? data.rows.map((row, index) => `<tr>${visibleColumns.map(column => `<td>${cell(row[column.name], column)}</td>`).join('')}${canMutate ? `<td class="vdb-row-actions">${canUpdate ? `<button class="vdb-action-btn" data-edit-row="${index}" title="Edit">Edit</button>` : ''}<button class="vdb-action-btn" data-copy-row="${index}" title="Copy JSON">Copy</button>${canDelete ? `<button class="vdb-action-btn is-danger" data-delete-row="${index}" title="Delete">Delete</button>` : ''}</td>` : ''}</tr>`).join('') : `<tr><td colspan="${visibleColumns.length + (canMutate ? 1 : 0)}"><div class="vdb-table-empty">No rows match the current query.</div></td></tr>`}
+          ${data.rows.length ? data.rows.map((row, index) => `<tr>${visibleColumns.map(column => `<td>${cell(row[column.name], column)}</td>`).join('')}${canMutate ? `<td class="vdb-row-actions">${data.protected_rows?.[index] ? '<span class="vdb-readonly-badge" title="Protected configuration or metadata">Protected</span>' : `${canUpdate ? `<button class="vdb-action-btn" data-edit-row="${index}" title="Edit">Edit</button>` : ''}<button class="vdb-action-btn" data-copy-row="${index}" title="Copy JSON">Copy</button>${canDelete ? `<button class="vdb-action-btn is-danger" data-delete-row="${index}" title="Delete">Delete</button>` : ''}`}</td>` : ''}</tr>`).join('') : `<tr><td colspan="${visibleColumns.length + (canMutate ? 1 : 0)}"><div class="vdb-table-empty">No rows match the current query.</div></td></tr>`}
         </tbody></table>
       </div>
       <div class="vdb-pagination"><span>Showing ${number(start)}–${number(end)} of ${number(data.total)}</span><div><button class="vdb-icon-button" id="vdb-prev-page" ${data.page <= 1 ? 'disabled' : ''}>←</button><span>Page <strong>${number(data.page)}</strong> of ${number(data.pages)}</span><button class="vdb-icon-button" id="vdb-next-page" ${data.page >= data.pages ? 'disabled' : ''}>→</button></div></div>`;
@@ -584,7 +584,7 @@
       ? '<div class="vdb-form-note is-warn"><strong>WordPress content</strong><span>This will update live WordPress data through its APIs. Back up your site before significant changes.</span></div>'
       : '';
     openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Edit row</span><h2>${esc(table)}</h2><p>Primary key: ${esc(state.records.primary_key.map(key => `${key}=${row[key]}`).join(' · '))}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${coreNote}<div class="vdb-edit-grid">${state.records.columns.map(column => {
-      const writable = editable.includes(column.name);
+      const writable = editable.includes(column.name) && row[column.name] !== '[Protected]';
       const isNull = row[column.name] === null;
       const nullControl = column.nullable && writable ? `<label class="vdb-null-toggle"><input type="checkbox" data-null-field="${attr(column.name)}" ${isNull ? 'checked' : ''}> NULL</label>` : '';
       return `<label><span><strong>${esc(column.name)}</strong><small>${esc(column.type)}${column.key === 'PRI' ? ' · PRIMARY' : ''}${writable ? '' : ' · PROTECTED'}</small>${nullControl}</span><textarea data-field="${attr(column.name)}" rows="${String(row[column.name] ?? '').length > 140 ? 5 : 2}" ${(!writable || isNull) ? 'disabled' : ''}>${esc(row[column.name] ?? '')}</textarea></label>`;
@@ -601,7 +601,7 @@
       const data = {};
       $$('[data-field]', modalContent).forEach(field => {
         const key = field.dataset.field;
-        if (!editable.includes(key)) return;
+        if (!editable.includes(key) || row[key] === '[Protected]') return;
         const nullToggle = $(`[data-null-field="${CSS.escape(key)}"]`, modalContent);
         const value = nullToggle?.checked ? null : field.value;
         if (value !== row[key]) data[key] = value;
@@ -655,16 +655,17 @@
     state.optionsSearch = params.get('search') || '';
     app.innerHTML = `
       <section class="vdb-panel vdb-options-panel">
-        <div class="vdb-panel-head"><div><span class="vdb-eyebrow">wp_options</span><h2>Options Explorer</h2><p>Search, inspect, edit or explicitly delete WordPress options from one workspace.</p></div><span class="vdb-readonly-badge">Serialized + connector credentials protected</span></div>
+        <div class="vdb-panel-head"><div><span class="vdb-eyebrow">wp_options</span><h2>Options Explorer</h2><p>Search option names and manage public WordPress settings. Unknown configuration values and credentials remain hidden.</p></div><span class="vdb-readonly-badge">Unknown values hidden · Credentials protected</span></div>
         <div class="vdb-options-toolbar">
           <label class="vdb-input-with-icon is-flex"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="vdb-options-search" type="search" value="${attr(state.optionsSearch)}" placeholder="Search option name…" autocomplete="off"></label>
-          <select id="vdb-options-scope"><option value="name">Option name</option><option value="all">Name + value</option></select>
+          <select id="vdb-options-scope"><option value="name">Option name</option></select>
           <select id="vdb-options-autoload"><option value="all">All autoload states</option><option value="on">Autoloaded</option><option value="off">Not autoloaded</option></select>
           <button class="vdb-button is-primary" id="vdb-options-search-btn">Search</button>
         </div>
         <div id="vdb-options-root"><div class="vdb-loading is-inline"><span></span><p>Loading options…</p></div></div>
       </section>`;
-    $('#vdb-options-scope').value = state.optionsScope;
+    state.optionsScope = 'name';
+    $('#vdb-options-scope').value = 'name';
     $('#vdb-options-autoload').value = state.optionsAutoload;
     $('#vdb-options-search-btn')?.addEventListener('click', event => withBusy(event.currentTarget, 'Searching…', async () => {
       state.optionsSearch = $('#vdb-options-search').value.trim();
@@ -697,20 +698,20 @@
       const start = data.total ? ((data.page - 1) * data.per_page) + 1 : 0;
       const end = Math.min(data.page * data.per_page, data.total);
       const rows = data.items.length ? data.items.map((item, index) => {
-        const badges = `${item.serialized ? '<small class="vdb-tag">Serialized</small>' : ''}${item.critical ? '<small class="vdb-tag is-critical">Critical</small>' : ''}`;
+        const badges = `${!item.value_visible ? '<small class="vdb-tag">Protected</small>' : ''}${item.critical ? '<small class="vdb-tag is-critical">Critical</small>' : ''}`;
         return `<tr>
           <td><strong class="vdb-option-name">${esc(item.name)}</strong>${badges}</td>
           <td><code>${esc(item.preview || '—')}</code></td>
           <td><span class="vdb-status ${item.autoloaded ? 'is-on' : ''}"><i></i>${item.autoloaded ? 'On' : 'Off'}</span><small>${esc(item.autoload)}</small></td>
           <td>${esc(bytes(item.value_bytes))}</td>
           <td class="vdb-option-actions">
-            <button class="vdb-action-btn" data-option-edit="${index}" ${item.serialized ? 'disabled title="Serialized options are protected from direct editing"' : ''}>Edit</button>
+            <button class="vdb-action-btn" data-option-edit="${index}" ${!item.value_visible ? 'disabled title="Unknown, structured or sensitive values cannot be edited here"' : ''}>Edit</button>
             <button class="vdb-action-btn is-danger" data-option-delete="${index}">Delete</button>
           </td>
         </tr>`;
       }).join('') : '<tr><td colspan="5"><div class="vdb-table-empty">No options match your search.</div></td></tr>';
 
-      root.innerHTML = `<div class="vdb-options-summary"><span>${number(data.total)} options found</span>${state.optionsSearch ? `<b>Query: “${esc(state.optionsSearch)}”</b>` : '<b>Tip: search option names before searching values for better performance.</b>'}</div><div class="vdb-table-scroll"><table class="vdb-data-table vdb-options-table"><thead><tr><th>Option</th><th>Value preview</th><th>Autoload</th><th>Size</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div><div class="vdb-pagination"><span>Showing ${number(start)}–${number(end)} of ${number(data.total)}</span><div><button class="vdb-icon-button" id="vdb-options-prev" ${data.page <= 1 ? 'disabled' : ''}>←</button><span>Page <strong>${number(data.page)}</strong> of ${number(data.pages)}</span><button class="vdb-icon-button" id="vdb-options-next" ${data.page >= data.pages ? 'disabled' : ''}>→</button></div></div>`;
+      root.innerHTML = `<div class="vdb-options-summary"><span>${number(data.total)} options found</span>${state.optionsSearch ? `<b>Query: “${esc(state.optionsSearch)}”</b>` : '<b>Value search is disabled to protect hidden credentials.</b>'}</div><div class="vdb-table-scroll"><table class="vdb-data-table vdb-options-table"><thead><tr><th>Option</th><th>Value preview</th><th>Autoload</th><th>Size</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div><div class="vdb-pagination"><span>Showing ${number(start)}–${number(end)} of ${number(data.total)}</span><div><button class="vdb-icon-button" id="vdb-options-prev" ${data.page <= 1 ? 'disabled' : ''}>←</button><span>Page <strong>${number(data.page)}</strong> of ${number(data.pages)}</span><button class="vdb-icon-button" id="vdb-options-next" ${data.page >= data.pages ? 'disabled' : ''}>→</button></div></div>`;
       $('#vdb-options-prev')?.addEventListener('click', event => withBusy(event.currentTarget, '', async () => { state.optionsPage -= 1; await loadOptions(); }));
       $('#vdb-options-next')?.addEventListener('click', event => withBusy(event.currentTarget, '', async () => { state.optionsPage += 1; await loadOptions(); }));
       $$('[data-option-edit]', root).forEach(button => button.addEventListener('click', () => openOptionEditor(data.items[Number(button.dataset.optionEdit)])));
@@ -760,7 +761,7 @@
   }
 
   function openOptionDelete(option) {
-    const serializedNote = option.serialized ? '<div class="vdb-form-note is-warn"><strong>Serialized option</strong><span>Deleting is allowed, but the entire structured option will be removed.</span></div>' : '';
+    const serializedNote = !option.value_visible ? '<div class="vdb-form-note is-warn"><strong>Hidden option value</strong><span>The value was not disclosed. Deleting removes the entire option; confirm that this is intended.</span></div>' : '';
     const criticalNote = option.critical
       ? `<div class="vdb-danger-box"><strong>Critical WordPress option</strong><p>${esc(option.critical_reason || 'WordPress may rely on this option to run correctly.')}</p></div><label class="vdb-option-editor"><span>Type the exact option name to unlock deletion</span><input id="vdb-delete-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`
       : `<div class="vdb-form-note is-warn"><strong>This cannot be undone.</strong><span>WordPress option caches and deletion hooks are respected.</span></div><label class="vdb-option-editor"><span>Type the exact option name to unlock deletion</span><input id="vdb-delete-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`;
