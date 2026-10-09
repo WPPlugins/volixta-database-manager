@@ -655,17 +655,17 @@
     state.optionsSearch = params.get('search') || '';
     app.innerHTML = `
       <section class="vdb-panel vdb-options-panel">
-        <div class="vdb-panel-head"><div><span class="vdb-eyebrow">wp_options</span><h2>Options Explorer</h2><p>Search option names and manage public WordPress settings. Unknown configuration values and credentials remain hidden.</p></div><span class="vdb-readonly-badge">Unknown values hidden · Credentials protected</span></div>
+        <div class="vdb-panel-head"><div><span class="vdb-eyebrow">wp_options</span><h2>Options Explorer</h2><p>Browse and manage WordPress and plugin options. Connector credentials and sensitive identifiers stay protected.</p></div><span class="vdb-readonly-badge">Connector credentials protected</span></div>
         <div class="vdb-options-toolbar">
-          <label class="vdb-input-with-icon is-flex"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="vdb-options-search" type="search" value="${attr(state.optionsSearch)}" placeholder="Search option name…" autocomplete="off"></label>
-          <select id="vdb-options-scope"><option value="name">Option name</option></select>
+          <label class="vdb-input-with-icon is-flex"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="vdb-options-search" type="search" value="${attr(state.optionsSearch)}" placeholder="Search options…" autocomplete="off"></label>
+          <select id="vdb-options-scope"><option value="name">Option name</option><option value="value">Option value</option><option value="all">Name or value</option></select>
           <select id="vdb-options-autoload"><option value="all">All autoload states</option><option value="on">Autoloaded</option><option value="off">Not autoloaded</option></select>
           <button class="vdb-button is-primary" id="vdb-options-search-btn">Search</button>
         </div>
         <div id="vdb-options-root"><div class="vdb-loading is-inline"><span></span><p>Loading options…</p></div></div>
       </section>`;
-    state.optionsScope = 'name';
-    $('#vdb-options-scope').value = 'name';
+    if (!['name', 'value', 'all'].includes(state.optionsScope)) state.optionsScope = 'name';
+    $('#vdb-options-scope').value = state.optionsScope;
     $('#vdb-options-autoload').value = state.optionsAutoload;
     $('#vdb-options-search-btn')?.addEventListener('click', event => withBusy(event.currentTarget, 'Searching…', async () => {
       state.optionsSearch = $('#vdb-options-search').value.trim();
@@ -698,20 +698,20 @@
       const start = data.total ? ((data.page - 1) * data.per_page) + 1 : 0;
       const end = Math.min(data.page * data.per_page, data.total);
       const rows = data.items.length ? data.items.map((item, index) => {
-        const badges = `${!item.value_visible ? '<small class="vdb-tag">Protected</small>' : ''}${item.critical ? '<small class="vdb-tag is-critical">Critical</small>' : ''}`;
+        const badges = `${!item.value_visible ? '<small class="vdb-tag">Large value</small>' : ''}${item.serialized ? '<small class="vdb-tag">Serialized</small>' : ''}${item.critical ? '<small class="vdb-tag is-critical">Critical</small>' : ''}`;
         return `<tr>
           <td><strong class="vdb-option-name">${esc(item.name)}</strong>${badges}</td>
           <td><code>${esc(item.preview || '—')}</code></td>
           <td><span class="vdb-status ${item.autoloaded ? 'is-on' : ''}"><i></i>${item.autoloaded ? 'On' : 'Off'}</span><small>${esc(item.autoload)}</small></td>
           <td>${esc(bytes(item.value_bytes))}</td>
           <td class="vdb-option-actions">
-            <button class="vdb-action-btn" data-option-edit="${index}" ${!item.value_visible ? 'disabled title="Unknown, structured or sensitive values cannot be edited here"' : ''}>Edit</button>
+            <button class="vdb-action-btn" data-option-edit="${index}" ${!item.editable ? 'disabled title="Large or serialized values cannot be edited as plain text"' : ''}>Edit</button>
             <button class="vdb-action-btn is-danger" data-option-delete="${index}">Delete</button>
           </td>
         </tr>`;
       }).join('') : '<tr><td colspan="5"><div class="vdb-table-empty">No options match your search.</div></td></tr>';
 
-      root.innerHTML = `<div class="vdb-options-summary"><span>${number(data.total)} options found</span>${state.optionsSearch ? `<b>Query: “${esc(state.optionsSearch)}”</b>` : '<b>Value search is disabled to protect hidden credentials.</b>'}</div><div class="vdb-table-scroll"><table class="vdb-data-table vdb-options-table"><thead><tr><th>Option</th><th>Value preview</th><th>Autoload</th><th>Size</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div><div class="vdb-pagination"><span>Showing ${number(start)}–${number(end)} of ${number(data.total)}</span><div><button class="vdb-icon-button" id="vdb-options-prev" ${data.page <= 1 ? 'disabled' : ''}>←</button><span>Page <strong>${number(data.page)}</strong> of ${number(data.pages)}</span><button class="vdb-icon-button" id="vdb-options-next" ${data.page >= data.pages ? 'disabled' : ''}>→</button></div></div>`;
+      root.innerHTML = `<div class="vdb-options-summary"><span>${number(data.total)} options found</span>${state.optionsSearch ? `<b>Query: “${esc(state.optionsSearch)}”</b>` : '<b>Connector credentials excluded from results.</b>'}</div><div class="vdb-table-scroll"><table class="vdb-data-table vdb-options-table"><thead><tr><th>Option</th><th>Value preview</th><th>Autoload</th><th>Size</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div><div class="vdb-pagination"><span>Showing ${number(start)}–${number(end)} of ${number(data.total)}</span><div><button class="vdb-icon-button" id="vdb-options-prev" ${data.page <= 1 ? 'disabled' : ''}>←</button><span>Page <strong>${number(data.page)}</strong> of ${number(data.pages)}</span><button class="vdb-icon-button" id="vdb-options-next" ${data.page >= data.pages ? 'disabled' : ''}>→</button></div></div>`;
       $('#vdb-options-prev')?.addEventListener('click', event => withBusy(event.currentTarget, '', async () => { state.optionsPage -= 1; await loadOptions(); }));
       $('#vdb-options-next')?.addEventListener('click', event => withBusy(event.currentTarget, '', async () => { state.optionsPage += 1; await loadOptions(); }));
       $$('[data-option-edit]', root).forEach(button => button.addEventListener('click', () => openOptionEditor(data.items[Number(button.dataset.optionEdit)])));
@@ -725,7 +725,7 @@
     const criticalGuard = option.critical
       ? `<div class="vdb-danger-box"><strong>Critical WordPress option</strong><p>${esc(option.critical_reason || 'WordPress may rely on this option to run correctly.')}</p></div><label class="vdb-option-editor"><span>Type the exact option name to unlock saving</span><input id="vdb-edit-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`
       : `<label class="vdb-option-editor"><span>Type the exact option name to unlock saving</span><input id="vdb-edit-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`;
-    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Edit option</span><h2>${esc(option.name)}</h2><p>${esc(bytes(option.value_bytes))} · autoload: ${esc(option.autoload)}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${criticalGuard}<label class="vdb-option-editor"><span>Option value</span><textarea id="vdb-option-value" rows="12">${esc(option.value)}</textarea></label><label class="vdb-option-editor"><span>Autoload</span><select id="vdb-option-autoload"><option value="preserve">Keep current setting</option><option value="on">Turn autoload on</option><option value="off">Turn autoload off</option></select></label><div class="vdb-form-note">Use this editor for plain values only. Serialized values stay protected from direct editing to avoid corrupting structured WordPress data.</div></div><div class="vdb-modal-footer is-between"><button class="vdb-button is-danger-outline" id="vdb-delete-option-from-editor">Delete option</button><div><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-primary" id="vdb-save-option" disabled>Save option</button></div></div>`);
+    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Edit option</span><h2>${esc(option.name)}</h2><p>${esc(bytes(option.value_bytes))} · autoload: ${esc(option.autoload)}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${criticalGuard}<label class="vdb-option-editor"><span>Option value</span><textarea id="vdb-option-value" rows="12">${esc(option.value)}</textarea></label><label class="vdb-option-editor"><span>Autoload</span><select id="vdb-option-autoload"><option value="preserve">Keep current setting</option><option value="on">Turn autoload on</option><option value="off">Turn autoload off</option></select></label><div class="vdb-form-note">You can edit plain text and JSON values. Serialized PHP values are read-only to avoid corrupting their structure.</div></div><div class="vdb-modal-footer is-between"><button class="vdb-button is-danger-outline" id="vdb-delete-option-from-editor">Delete option</button><div><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-primary" id="vdb-save-option" disabled>Save option</button></div></div>`);
     $('#vdb-delete-option-from-editor', modal)?.addEventListener('click', () => {
       closeModal();
       window.setTimeout(() => openOptionDelete(option), 140);
@@ -761,7 +761,7 @@
   }
 
   function openOptionDelete(option) {
-    const serializedNote = !option.value_visible ? '<div class="vdb-form-note is-warn"><strong>Hidden option value</strong><span>The value was not disclosed. Deleting removes the entire option; confirm that this is intended.</span></div>' : '';
+    const serializedNote = !option.value_visible ? '<div class="vdb-form-note is-warn"><strong>Large option value</strong><span>The full value was not loaded. Deleting removes the entire option; confirm that this is intended.</span></div>' : '';
     const criticalNote = option.critical
       ? `<div class="vdb-danger-box"><strong>Critical WordPress option</strong><p>${esc(option.critical_reason || 'WordPress may rely on this option to run correctly.')}</p></div><label class="vdb-option-editor"><span>Type the exact option name to unlock deletion</span><input id="vdb-delete-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`
       : `<div class="vdb-form-note is-warn"><strong>This cannot be undone.</strong><span>WordPress option caches and deletion hooks are respected.</span></div><label class="vdb-option-editor"><span>Type the exact option name to unlock deletion</span><input id="vdb-delete-option-confirm-name" type="text" autocomplete="off" placeholder="${attr(option.name)}"></label>`;

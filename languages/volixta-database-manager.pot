@@ -3,8 +3,8 @@ msgid ""
 msgstr ""
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 "Project-Id-Version: Volixta Database Manager\n"
-"POT-Creation-Date: 2026-10-05 22:11+0200\n"
-"PO-Revision-Date: 2026-10-05 22:11+0200\n"
+"POT-Creation-Date: 2026-10-09 17:00+0200\n"
+"PO-Revision-Date: 2026-10-09 17:00+0200\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -20,322 +20,439 @@ msgstr ""
 "X-Poedit-SearchPath-0: .\n"
 "X-Poedit-SearchPathExcluded-0: *.js\n"
 
-#: includes/class-volixta-database-manager-admin.php:17
 #: includes/class-volixta-database-manager-admin.php:18
+#: includes/class-volixta-database-manager-admin.php:19
 msgid "Volixta Database"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:25
-#: includes/class-volixta-database-manager-admin.php:155
-#: includes/class-volixta-database-manager-admin.php:316
+#: includes/class-volixta-database-manager-admin.php:26
+#: includes/class-volixta-database-manager-admin.php:159
+#: includes/class-volixta-database-manager-admin.php:451
 msgid "Overview"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:26
-#: includes/class-volixta-database-manager-admin.php:156
-#: includes/class-volixta-database-manager-admin.php:308
+#: includes/class-volixta-database-manager-admin.php:27
+#: includes/class-volixta-database-manager-admin.php:160
+#: includes/class-volixta-database-manager-admin.php:443
 msgid "Tables"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:27
-#: includes/class-volixta-database-manager-admin.php:157
-#: includes/class-volixta-database-manager-admin.php:336
+#: includes/class-volixta-database-manager-admin.php:28
+#: includes/class-volixta-database-manager-admin.php:161
+#: includes/class-volixta-database-manager-admin.php:471
 msgid "Options Explorer"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:28
-#: includes/class-volixta-database-manager-admin.php:337
+#: includes/class-volixta-database-manager-admin.php:29
+#: includes/class-volixta-database-manager-admin.php:472
 msgid "Database Cleanup"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:28
-#: includes/class-volixta-database-manager-admin.php:158
-#: includes/class-volixta-database-manager-admin.php:317
+#: includes/class-volixta-database-manager-admin.php:29
+#: includes/class-volixta-database-manager-admin.php:162
+#: includes/class-volixta-database-manager-admin.php:452
 msgid "Cleanup"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:29
-#: includes/class-volixta-database-manager-admin.php:338
+#: includes/class-volixta-database-manager-admin.php:30
+#: includes/class-volixta-database-manager-admin.php:473
 msgid "Table Optimization"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:29
-#: includes/class-volixta-database-manager-admin.php:159
-#: includes/class-volixta-database-manager-admin.php:318
+#: includes/class-volixta-database-manager-admin.php:30
+#: includes/class-volixta-database-manager-admin.php:163
+#: includes/class-volixta-database-manager-admin.php:453
 msgid "Optimization"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:30
-#: includes/class-volixta-database-manager-admin.php:160
-#: includes/class-volixta-database-manager-admin.php:339
+#: includes/class-volixta-database-manager-admin.php:31
+#: includes/class-volixta-database-manager-admin.php:164
+#: includes/class-volixta-database-manager-admin.php:474
 msgid "Settings"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:66
+#: includes/class-volixta-database-manager-admin.php:32
+#: includes/class-volixta-database-manager-admin.php:165
+#: includes/class-volixta-database-manager-admin.php:475
+msgid "Volixta Ecosystem"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:68
 msgid "You do not have permission to change these settings."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:177
+#: includes/class-volixta-database-manager-admin.php:182
 #: includes/class-volixta-database-manager-setup-wizard.php:296
 msgid "Safe mode"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:177
+#: includes/class-volixta-database-manager-admin.php:182
 msgid "No raw SQL console"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:181
-#: includes/class-volixta-database-manager-admin.php:323
+#: includes/class-volixta-database-manager-admin.php:186
+#: includes/class-volixta-database-manager-admin.php:458
 #: includes/class-volixta-database-manager-review.php:42
 msgid "Leave a review"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:181
+#: includes/class-volixta-database-manager-admin.php:186
 msgid "Support Volixta on WordPress.org"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:184
+#: includes/class-volixta-database-manager-admin.php:189
 msgid "Back to WordPress"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:203
+#: includes/class-volixta-database-manager-admin.php:212
+msgid "Available on WordPress.org"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:215
+#: includes/class-volixta-database-manager-admin.php:315
+#: includes/class-volixta-database-manager-setup-wizard.php:160
+msgid "View on WordPress.org"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:219
+msgid "Active on this site"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:225
+msgid "Installed, not active"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:230
+#: includes/class-volixta-database-manager-setup-wizard.php:172
+msgid "Open Network Plugins"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:239
+#: includes/class-volixta-database-manager-setup-wizard.php:185
+msgid "Open Plugins"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:258
+msgid ""
+"Privacy-conscious, self-hosted analytics with live activity, traffic, "
+"acquisition and audience reports."
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:260
+#: includes/class-volixta-database-manager-setup-wizard.php:195
+msgid "Install Analytics Lite"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:260
+#: includes/class-volixta-database-manager-setup-wizard.php:180
+msgid "Activate Analytics Lite"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:260
+#: includes/class-volixta-database-manager-setup-wizard.php:166
+msgid "Open Analytics"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:265
+msgid ""
+"Configure HTTPS, SSL certificates, mixed-content fixes and modern browser "
+"security headers from WordPress."
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:267
+msgid "Install SSL & Security"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:267
+msgid "Activate SSL & Security"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:267
+msgid "Open SSL & Security"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:272
+msgid ""
+"Premium booking software for appointments, staff, customers, payments and "
+"scheduling in one WordPress workspace."
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:275
+msgid "Premium plugin"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:278
+msgid "Visit website"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:286
+msgid "Discover more from Volixta"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:287
+msgid "Tools that work better together"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:288
+msgid ""
+"Explore other Volixta plugins for analytics, site security and appointment "
+"booking. Each product works independently."
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:321
+msgid "Install safely through WordPress"
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:321
+msgid ""
+"Free plugins use WordPress core install and activation links. Volixta "
+"Booking is a premium product and opens the official Volixta website."
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:338
 msgid "Settings saved."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:203
+#: includes/class-volixta-database-manager-admin.php:338
 msgid "The interface design is now active."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:208
+#: includes/class-volixta-database-manager-admin.php:343
 #: includes/class-volixta-database-manager-setup-wizard.php:296
 msgid "Interface"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:208
+#: includes/class-volixta-database-manager-admin.php:343
 msgid "Volixta workspace"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:208
+#: includes/class-volixta-database-manager-admin.php:343
 msgid "Choose the same three workspace styles available in Volixta Analytics."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:209
+#: includes/class-volixta-database-manager-admin.php:344
 msgid "Volixta interface design"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:211
+#: includes/class-volixta-database-manager-admin.php:346
 #: includes/class-volixta-database-manager-setup-wizard.php:215
 msgid "Immersive"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:211
+#: includes/class-volixta-database-manager-admin.php:346
 msgid "Full-screen dark blue workspace with vivid cyan highlights."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:211
+#: includes/class-volixta-database-manager-admin.php:346
 #: includes/class-volixta-database-manager-setup-wizard.php:215
 msgid "Vivid"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:212
+#: includes/class-volixta-database-manager-admin.php:347
 #: includes/class-volixta-database-manager-setup-wizard.php:216
 msgid "Focus"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:212
+#: includes/class-volixta-database-manager-admin.php:347
 #: includes/class-volixta-database-manager-setup-wizard.php:216
 msgid "Distraction-free full screen with a calm, low-saturation palette."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:212
+#: includes/class-volixta-database-manager-admin.php:347
 #: includes/class-volixta-database-manager-setup-wizard.php:216
 msgid "Comfort"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:213
+#: includes/class-volixta-database-manager-admin.php:348
 #: includes/class-volixta-database-manager-setup-wizard.php:217
 msgid "Standard"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:213
+#: includes/class-volixta-database-manager-admin.php:348
 #: includes/class-volixta-database-manager-setup-wizard.php:217
 msgid "Keep Volixta inside the regular WordPress admin interface."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:213
+#: includes/class-volixta-database-manager-admin.php:348
 #: includes/class-volixta-database-manager-setup-wizard.php:217
 msgid "WordPress"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:226
+#: includes/class-volixta-database-manager-admin.php:361
 #, php-format
 msgid "Previewing %s"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:227
+#: includes/class-volixta-database-manager-admin.php:362
 msgid "Choose a design to preview it instantly. Save settings to keep it."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:231
+#: includes/class-volixta-database-manager-admin.php:366
 msgid "Workspace"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:231
+#: includes/class-volixta-database-manager-admin.php:366
 msgid "Table browsing"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:231
+#: includes/class-volixta-database-manager-admin.php:366
 msgid "Control how many records are shown on each Table Explorer page."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:232
+#: includes/class-volixta-database-manager-admin.php:367
 msgid "Rows per page"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:232
+#: includes/class-volixta-database-manager-admin.php:367
 msgid "Larger pages can be slower on very large tables."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:236
+#: includes/class-volixta-database-manager-admin.php:371
 msgid "Reviews"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:236
+#: includes/class-volixta-database-manager-admin.php:371
 msgid "WordPress.org review"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:236
+#: includes/class-volixta-database-manager-admin.php:371
 msgid ""
 "Tell Volixta when you have already reviewed the plugin so review reminders "
 "are no longer shown."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:238
+#: includes/class-volixta-database-manager-admin.php:373
 msgid "I've already left a review"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:238
+#: includes/class-volixta-database-manager-admin.php:373
 msgid ""
 "Hides the review popup and all Leave a review shortcuts. You can turn this "
 "off again at any time."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:246
+#: includes/class-volixta-database-manager-admin.php:381
 msgid "Save settings"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:246
+#: includes/class-volixta-database-manager-admin.php:381
 msgid "Run setup wizard again"
 msgstr ""
 
 #. Plugin Name of the plugin/theme
-#: includes/class-volixta-database-manager-admin.php:256
+#: includes/class-volixta-database-manager-admin.php:391
 msgid "Volixta Database Manager"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:276
-#: includes/class-volixta-database-manager-admin.php:304
+#: includes/class-volixta-database-manager-admin.php:411
+#: includes/class-volixta-database-manager-admin.php:439
 msgid "Database snapshot"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:276
+#: includes/class-volixta-database-manager-admin.php:411
 msgid "Finish setup to show live database metrics here."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:278
+#: includes/class-volixta-database-manager-admin.php:413
 msgid "Finish setup"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:289
+#: includes/class-volixta-database-manager-admin.php:424
 msgid "Database snapshot unavailable"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:289
+#: includes/class-volixta-database-manager-admin.php:424
 msgid "Open Volixta Database Manager to inspect the database directly."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:290
-#: includes/class-volixta-database-manager-admin.php:321
+#: includes/class-volixta-database-manager-admin.php:425
+#: includes/class-volixta-database-manager-admin.php:456
 msgid "Open Database Manager"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:304
+#: includes/class-volixta-database-manager-admin.php:439
 msgid "Live values from the current WordPress database."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:307
+#: includes/class-volixta-database-manager-admin.php:442
 msgid "Database size"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:309
+#: includes/class-volixta-database-manager-admin.php:444
 msgid "Autoload"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:310
+#: includes/class-volixta-database-manager-admin.php:445
 msgid "Overhead"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:313
+#: includes/class-volixta-database-manager-admin.php:448
 msgid "Largest table"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:331
+#: includes/class-volixta-database-manager-admin.php:466
 #: includes/class-volixta-database-manager-setup-wizard.php:232
 msgid "You do not have permission to access this page."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:334
+#: includes/class-volixta-database-manager-admin.php:469
 msgid "Database overview"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:334
+#: includes/class-volixta-database-manager-admin.php:469
 msgid ""
 "See database size, tables, autoload usage and maintenance opportunities."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:335
+#: includes/class-volixta-database-manager-admin.php:470
 msgid "Table explorer"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:335
+#: includes/class-volixta-database-manager-admin.php:470
 msgid "Browse, filter and edit table rows without leaving WordPress."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:336
+#: includes/class-volixta-database-manager-admin.php:471
 msgid "Find, edit or delete WordPress options and inspect autoload usage."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:337
+#: includes/class-volixta-database-manager-admin.php:472
 msgid ""
 "Preview and remove stale WordPress data with retention rules and risk levels."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:338
+#: includes/class-volixta-database-manager-admin.php:473
 msgid ""
 "Analyze table health and run physical table optimization only when it is "
 "worthwhile."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:339
+#: includes/class-volixta-database-manager-admin.php:474
 msgid ""
 "Choose the Volixta workspace design and general database workspace "
 "preferences."
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:349
+#: includes/class-volixta-database-manager-admin.php:475
+msgid ""
+"Focused WordPress tools that work independently and fit together when you "
+"need them."
+msgstr ""
+
+#: includes/class-volixta-database-manager-admin.php:485
 msgid "Search tables, options, tools…"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:355
+#: includes/class-volixta-database-manager-admin.php:491
 msgid "Loading database workspace…"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:361
+#: includes/class-volixta-database-manager-admin.php:497
 #: includes/class-volixta-database-manager-setup-wizard.php:347
 msgid "Loading…"
 msgstr ""
 
-#: includes/class-volixta-database-manager-admin.php:361
+#: includes/class-volixta-database-manager-admin.php:497
 msgid "Volixta is preparing the next view."
 msgstr ""
 
@@ -393,48 +510,24 @@ msgstr ""
 msgid "Security check failed."
 msgstr ""
 
-#: includes/class-volixta-database-manager-setup-wizard.php:160
-msgid "View on WordPress.org"
-msgstr ""
-
 #: includes/class-volixta-database-manager-setup-wizard.php:162
 msgid "Opening WordPress.org…"
-msgstr ""
-
-#: includes/class-volixta-database-manager-setup-wizard.php:166
-msgid "Open Analytics"
 msgstr ""
 
 #: includes/class-volixta-database-manager-setup-wizard.php:168
 msgid "Opening Volixta Analytics…"
 msgstr ""
 
-#: includes/class-volixta-database-manager-setup-wizard.php:172
-msgid "Open Network Plugins"
-msgstr ""
-
 #: includes/class-volixta-database-manager-setup-wizard.php:174
 msgid "Opening Network Plugins…"
-msgstr ""
-
-#: includes/class-volixta-database-manager-setup-wizard.php:180
-msgid "Activate Analytics Lite"
 msgstr ""
 
 #: includes/class-volixta-database-manager-setup-wizard.php:182
 msgid "Opening plugin activation…"
 msgstr ""
 
-#: includes/class-volixta-database-manager-setup-wizard.php:185
-msgid "Open Plugins"
-msgstr ""
-
 #: includes/class-volixta-database-manager-setup-wizard.php:187
 msgid "Opening Plugins…"
-msgstr ""
-
-#: includes/class-volixta-database-manager-setup-wizard.php:195
-msgid "Install Analytics Lite"
 msgstr ""
 
 #: includes/class-volixta-database-manager-setup-wizard.php:197
@@ -661,88 +754,4 @@ msgstr ""
 
 #. Author of the plugin/theme
 msgid "HELLO SITE LLC"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:32
-msgid "Volixta Ecosystem"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:212
-msgid "Available on WordPress.org"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:219
-msgid "Active on this site"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:222
-msgid "Open plugin"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:225
-msgid "Installed, not active"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:236
-msgid "Activate plugin"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:247
-msgid "Install plugin"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:258
-msgid "Privacy-conscious, self-hosted analytics with live activity, traffic, acquisition and audience reports."
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:265
-msgid "Configure HTTPS, SSL certificates, mixed-content fixes and modern browser security headers from WordPress."
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:272
-msgid "Premium booking software for appointments, staff, customers, payments and scheduling in one WordPress workspace."
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:275
-msgid "Premium plugin"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:278
-msgid "Visit website"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:286
-msgid "Discover more from Volixta"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:287
-msgid "Tools that work better together"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:288
-msgid "Explore other Volixta plugins for analytics, site security and appointment booking. Each product works independently."
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:321
-msgid "Install safely through WordPress"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:321
-msgid "Free plugins use WordPress core install and activation links. Volixta Booking is a premium product and opens the official Volixta website."
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php:475
-msgid "Focused WordPress tools that work independently and fit together when you need them."
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php
-msgid "Install SSL & Security"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php
-msgid "Activate SSL & Security"
-msgstr ""
-
-#: includes/class-volixta-database-manager-admin.php
-msgid "Open SSL & Security"
 msgstr ""

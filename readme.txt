@@ -4,7 +4,7 @@ Tags: database manager, database browser, database optimization, database, searc
 Requires at least: 6.2
 Requires PHP: 8.0
 Tested up to: 7.1
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,7 @@ Volixta Database Manager is a WordPress database management plugin that helps yo
 
 Browse and search database tables, inspect stored data, remove expired transients, clean old revisions, detect orphaned metadata and maintain database tables using built-in diagnostic and optimization tools.
 
-Designed with safety in mind, Volixta Database Manager includes protected WordPress core tables, confirmation for sensitive operations and controlled cleanup tools — without exposing an unrestricted SQL console.
+Designed with safety in mind, Volixta Database Manager provides controlled editing, confirmation for database changes and reliable cleanup tools — without exposing an unrestricted SQL console.
 
 = Database overview =
 
@@ -39,17 +39,18 @@ Designed with safety in mind, Volixta Database Manager includes protected WordPr
 * Browse and search database tables with Core / plugin-custom grouping.
 * Search text columns, apply column-specific filters, sort rows and paginate large tables.
 * Choose which columns are visible and store per-table visibility preferences in the browser.
-* Edit or delete rows only in plugin/custom tables when a reliable primary key exists.
-* Keep WordPress-managed core tables read-only in the generic explorer so direct row mutations cannot bypass WordPress APIs, caches or hooks.
+* Edit and delete rows in supported WordPress core and custom tables with confirmation.
+* Use WordPress APIs where appropriate to maintain data consistency.
+* Protect sensitive fields and critical WordPress data from direct modification.
 
 = Options Explorer =
 
-* Search options by name or value and filter by autoload state.
-* Exclude WordPress Connector API credentials from browsing, searching, editing and deletion.
+* Search WordPress options by name or value and filter by autoload state.
+* View and manage standard WordPress and third-party plugin settings.
 * Edit non-serialized options with server-side validation.
-* Require exact-name confirmation before changing or deleting critical WordPress options.
-* Protect serialized option values from direct editing.
-* Allow explicit deletion only through guarded actions.
+* Require confirmation before modifying or deleting options.
+* Protect serialized values from direct editing.
+* Restrict access to sensitive WordPress-managed API credentials.
 
 = Database Cleanup =
 
@@ -79,16 +80,17 @@ Logical cleanup and physical table maintenance are intentionally kept separate.
 
 = Safety by design =
 
-Volixta Database Manager is intentionally restrictive around destructive operations.
+Volixta Database Manager provides flexible database management with built-in safeguards for important operations.
 
 * Single-site access requires the WordPress `manage_options` capability.
 * On Multisite, database-wide access requires a Super Administrator with `manage_network_options`.
-* REST requests use the authenticated wp-admin session plus the WordPress `wp_rest` nonce.
-* Dynamic identifiers and values are validated/prepared before database execution.
-* Critical option changes, Review/Advanced cleanup, REPAIR TABLE and OPTIMIZE TABLE require server-side confirmation.
-* WordPress core tables remain read-only in the generic Table Explorer.
-* Serialized options cannot be directly edited.
-* WordPress-managed Connector API credentials are excluded from the Options and Table explorers.
+* REST requests use the authenticated wp-admin session and WordPress `wp_rest` nonce.
+* Database operations use validated identifiers and prepared queries.
+* Editing and deletion require server-side confirmation.
+* Supported WordPress core tables use controlled editing and deletion.
+* Sensitive WordPress data and API credentials remain protected.
+* Serialized options are protected from direct editing.
+* Cleanup and table maintenance operations include additional safety checks.
 * The plugin does not expose an arbitrary SQL console.
 * The plugin does not make background telemetry or tracking requests.
 
@@ -113,6 +115,12 @@ Volixta Database Manager is intentionally restrictive around destructive operati
 ---
 
 == Changelog ==
+
+= 1.0.5 – 2026-10-09 =
+* Improved compatibility with WordPress and third-party plugin settings.
+* Restored flexible editing and searching of database values.
+* Refined data access controls while maintaining essential protections.
+* General usability and stability improvements.
 
 = 1.0.4 – 2026-10-09 =
 * Improved handling of WordPress options and plugin settings.
