@@ -31,7 +31,7 @@ final class Volixta_Database_Manager_Review {
 
     public static function client_config(): array {
         return [
-            'show' => self::should_show(),
+            'show' => self::can_request_review(),
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('volixta_dbm_review_prompt'),
             'reviewUrl' => self::review_url(),
@@ -72,7 +72,11 @@ final class Volixta_Database_Manager_Review {
         wp_send_json_error(['message' => __('Invalid review-prompt action.', 'volixta-database-manager')], 400);
     }
 
-    private static function should_show(): bool {
+    /**
+     * Apply the same eligibility rules to the popup and review shortcuts.
+     * The original activation timestamp survives deactivation/reactivation.
+     */
+    public static function can_request_review(): bool {
         if (!volixta_dbm_user_can_manage_database()) return false;
         if (!get_option('volixta_dbm_setup_completed', false)) return false;
         if ((int) get_option(self::DISMISSED_OPTION, 0) === 1) return false;

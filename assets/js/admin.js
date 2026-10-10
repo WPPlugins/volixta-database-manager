@@ -28,6 +28,7 @@
     maintenance: null,
     maintenanceSearch: '',
     maintenanceFilter: 'all',
+    maintenanceNotes: [],
     cleanup: null,
     cleanupSettings: null,
   };
@@ -862,6 +863,8 @@
     const safe = categories.filter(item => item.risk === 'safe');
     const review = categories.filter(item => item.risk === 'review');
     const advanced = categories.filter(item => item.risk === 'advanced');
+    const automaticWarning = data.automatic_warning || '';
+    const automaticHistory = Array.isArray(data.automatic_history) ? data.automatic_history : [];
 
     app.innerHTML = `
       <section class="vdb-metrics vdb-clean-metrics">
@@ -891,8 +894,9 @@
           <label><span>Auto-draft minimum age</span><div class="vdb-number-suffix"><input id="vdb-clean-auto-days" type="number" min="0" max="3650" value="${attr(settings.auto_draft_days)}"><b>days</b></div><small>Protects very recent editor drafts.</small></label>
           <label><span>Cleanup retention</span><div class="vdb-number-suffix"><input id="vdb-clean-trash-days" type="number" min="0" max="3650" value="${attr(settings.trash_days)}"><b>days</b></div><small>Applies to trash, spam, pending comments, pingbacks and trackbacks.</small></label>
         </div>
+        ${automaticWarning ? `<div class="vdb-form-note is-warn"><strong>Automatic cleanup paused</strong><span>${esc(automaticWarning)}</span></div>` : ''}
         <div class="vdb-auto-clean-row">
-          <label class="vdb-toggle-line"><input id="vdb-clean-auto-enabled" type="checkbox" ${settings.automatic_enabled ? 'checked' : ''}><span><strong>Automatic safe cleanup</strong><small>Only Safe categories are eligible. Review and Advanced categories always stay manual.</small></span></label>
+          <label class="vdb-toggle-line"><input id="vdb-clean-auto-enabled" type="checkbox" ${settings.automatic_enabled ? 'checked' : ''}><span><strong>Automatic safe cleanup</strong><small>Only Safe categories are eligible. All retention limits must be above zero for automatic cleanup.</small></span></label>
           <div class="vdb-select-wrap vdb-frequency-wrap${settings.automatic_enabled ? '' : ' is-disabled'}">
             <select id="vdb-clean-frequency" aria-label="Automatic cleanup frequency" ${settings.automatic_enabled ? '' : 'disabled'}>
               <option value="daily" ${settings.frequency === 'daily' ? 'selected' : ''}>Daily</option>
@@ -902,6 +906,11 @@
           </div>
         </div>
       </section>
+
+      ${automaticHistory.length ? `<section class="vdb-panel vdb-clean-history">
+        <div class="vdb-panel-head"><div><span class="vdb-eyebrow">Scheduled Cleanup</span><h2>Recent activity</h2><p>Last ${number(automaticHistory.length)} scheduled runs, including any skipped or incomplete jobs.</p></div></div>
+        <div class="vdb-clean-history-list">${automaticHistory.map(entry => `<div class="vdb-clean-history-item"><strong>${esc(new Date(Number(entry.time || 0) * 1000).toLocaleString())}</strong><span>${esc(entry.status || 'unknown')} · ${number(entry.deleted || 0)} item(s) removed${entry.message ? ` · ${esc(entry.message)}` : ''}</span></div>`).join('')}</div>
+      </section>` : ''}
 
       <section class="vdb-clean-section">
         <div class="vdb-clean-section-head"><div><span class="vdb-eyebrow">Safe</span><h2>Recommended cleanup</h2></div><p>Uses WordPress deletion APIs and conservative retention rules.</p></div>
@@ -916,6 +925,26 @@
       <section class="vdb-clean-section">
         <div class="vdb-clean-section-head"><div><span class="vdb-eyebrow">Advanced</span><h2>Manual-only cleanup</h2></div><p>Potentially disruptive cache or relationship cleanup. Never scheduled automatically.</p></div>
         <div class="vdb-clean-grid">${advanced.map(cleanupCard).join('')}</div>
+      </section>
+
+      <section class="vdb-clean-section vdb-insights-section">
+        <div class="vdb-clean-section-head"><div><span class="vdb-eyebrow">Read-only analysis</span><h2>More database insights</h2></div><p>These reports never delete database rows or media files. Run them only when needed.</p></div>
+        <div class="vdb-clean-grid vdb-insights-grid">
+          <article class="vdb-clean-card vdb-insight-card">
+            <div class="vdb-clean-card-top"><span class="vdb-risk-badge is-safe">Read only</span><span class="vdb-clean-auto-hint is-manual">On demand</span></div>
+            <h3>Duplicate metadata report</h3>
+            <p>Preview matching metadata values in postmeta, commentmeta, usermeta and termmeta. Repeated metadata can be intentional, so nothing is deleted.</p>
+            <div class="vdb-clean-meta"><span>Sample of recent rows</span><span>No deletion</span></div>
+            <div class="vdb-clean-actions"><button class="vdb-button is-ghost" id="vdb-inspect-duplicates">Inspect duplicates</button></div>
+          </article>
+          <article class="vdb-clean-card vdb-insight-card">
+            <div class="vdb-clean-card-top"><span class="vdb-risk-badge is-safe">Read only</span><span class="vdb-clean-auto-hint is-manual">On demand</span></div>
+            <h3>Potentially unused media</h3>
+            <p>Look for attachments without obvious references in posts or common page-builder settings. Manage an exclusion list; no media files are deleted.</p>
+            <div class="vdb-clean-meta"><span>10 attachments per page</span><span>No deletion</span></div>
+            <div class="vdb-clean-actions"><button class="vdb-button is-ghost" id="vdb-inspect-media">Inspect media</button></div>
+          </article>
+        </div>
       </section>`;
 
     bindCleanupEvents();
@@ -959,13 +988,11 @@
   function confirmCleanup(key) {
     const category = cleanupCategory(key);
     if (!category || !Number(category.count || 0)) return;
-    const requiresCheck = category.risk !== 'safe';
+    const requiresCheck = true; // Every manual cleanup requires explicit approval.
     const warning = category.risk === 'safe'
       ? '<div class="vdb-form-note"><strong>Retention rules are applied.</strong><span>Volixta will process this category in small batches using WordPress APIs where available.</span></div>'
       : `<div class="vdb-danger-box"><strong>${category.risk === 'advanced' ? 'Advanced cleanup' : 'Review before deletion'}</strong><p>${esc(category.description)}</p></div>`;
-    const confirm = requiresCheck
-      ? `<label class="vdb-confirm-check"><input type="checkbox" id="vdb-clean-confirm-check"><span><strong>I reviewed this category and want to delete the matching data.</strong><small>This operation cannot be undone without a backup.</small></span></label>`
-      : '';
+    const confirm = `<label class="vdb-confirm-check"><input type="checkbox" id="vdb-clean-confirm-check"><span><strong>I reviewed this category and want to delete the matching data.</strong><small>This operation cannot be undone without a backup.</small></span></label>`;
 
     openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Confirm cleanup</span><h2>${esc(category.title)}</h2><p>${number(category.count)} candidate(s) · approximately ${esc(bytes(category.bytes || 0))}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body">${warning}${confirm}</div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button ${category.risk === 'safe' ? 'is-primary' : 'is-danger'}" id="vdb-confirm-clean-category" ${requiresCheck ? 'disabled' : ''}>Clean now</button></div>`);
     const button = $('#vdb-confirm-clean-category', modal);
@@ -1024,14 +1051,68 @@
     }
   }
 
+  async function inspectDuplicateMetadata() {
+    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Read-only analysis</span><h2>Duplicate metadata</h2><p>Checking a bounded sample of recent metadata rows…</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-loading is-inline"><span></span><p>Reading metadata groups…</p></div></div>`);
+    try {
+      const data = await api('/cleanup/duplicate-metadata');
+      const groups = Array.isArray(data.items) ? data.items : [];
+      const tables = Object.entries(data.scanned || {}).map(([key, count]) => `${esc(key)}: ${number(count)}`).join(' · ');
+      const results = groups.length
+        ? `<div class="vdb-clean-preview-list">${groups.map(item => `<div><strong>${esc(item.table)} · ${esc(item.meta_key)}</strong><small>Record #${number(item.owner_id)} · ${number(item.copies)} copies · Sample meta IDs: ${(item.sample_meta_ids || []).map(number).join(', ')}</small></div>`).join('')}</div>`
+        : '<div class="vdb-table-empty">No matching values found in the sampled rows.</div>';
+      modalContent.innerHTML = `<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Read-only analysis</span><h2>Duplicate metadata</h2><p>${number(data.groups_in_sample)} possible duplicate group(s) in this sample.</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-form-note"><strong>Preview only — no rows will be deleted.</strong><span>${esc(data.warning || '')}</span></div><p class="vdb-insights-summary">Rows examined · ${tables}</p>${results}${data.limited ? '<p class="vdb-insights-summary">Showing the first 40 groups only.</p>' : ''}</div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Close</button></div>`;
+    } catch (error) {
+      modalContent.innerHTML = `<div class="vdb-modal-head"><div><h2>Could not inspect metadata</h2></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-danger-box"><strong>${esc(error.message)}</strong></div></div>`;
+    }
+  }
+
+  async function inspectMedia(afterId = 0) {
+    openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Read-only analysis</span><h2>Potentially unused media</h2><p>Checking the next attachment batch…</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-loading is-inline"><span></span><p>Checking references…</p></div></div>`);
+    try {
+      const data = await api(`/cleanup/media-report?after_id=${encodeURIComponent(afterId)}`);
+      const items = Array.isArray(data.items) ? data.items : [];
+      const list = items.length
+        ? `<div class="vdb-clean-preview-list">${items.map(item => `<div><strong>${esc(item.title)}</strong><small>Attachment #${number(item.id)} · ${esc(item.mime)} · No reference found in the checked locations</small><a class="vdb-insights-link" href="${attr(item.edit_url)}" target="_blank" rel="noopener noreferrer">Review in Media Library ↗</a></div>`).join('')}</div>`
+        : '<div class="vdb-table-empty">No potential candidates found in this batch.</div>';
+      modalContent.innerHTML = `<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Read-only analysis</span><h2>Potentially unused media</h2><p>${number(data.checked)} attachment(s) examined · ${number(data.linked)} linked · ${number(data.excluded)} excluded</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-form-note is-warn"><strong>Not safe-to-delete advice.</strong><span>${esc(data.warning || '')}</span></div>${list}<div class="vdb-insights-exclusions"><label for="vdb-media-excluded-ids">Exclude attachment IDs from this report</label><div class="vdb-insights-exclusion-row"><input id="vdb-media-excluded-ids" type="text" value="${attr((data.exclusions || []).join(', '))}" placeholder="Example: 123, 456"><button type="button" class="vdb-button is-ghost" id="vdb-save-media-exclusions">Save list</button></div><small>Comma-separated IDs. Removing an ID here includes it again in future reports. This never deletes media.</small></div></div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Close</button>${afterId > 0 ? '<button class="vdb-button is-ghost" id="vdb-media-restart">Start over</button>' : ''}${data.next_cursor !== null ? '<button class="vdb-button is-primary" id="vdb-media-next">Next 10</button>' : ''}</div>`;
+      $('#vdb-media-restart', modal)?.addEventListener('click', () => inspectMedia(0));
+      $('#vdb-media-next', modal)?.addEventListener('click', () => inspectMedia(Number(data.next_cursor)));
+      $('#vdb-save-media-exclusions', modal)?.addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        const text = $('#vdb-media-excluded-ids', modal)?.value.trim() || '';
+        const tokens = text ? text.split(/[\s,;]+/).filter(Boolean) : [];
+        if (tokens.some(token => !/^\d+$/.test(token))) {
+          showNotice('Enter attachment IDs as numbers separated by commas.', 'error');
+          return;
+        }
+        button.disabled = true;
+        try {
+          await api('/cleanup/media-exclusions', { method: 'POST', body: JSON.stringify({ ids: tokens }) });
+          showNotice('Media report exclusions saved. No files were changed.');
+          await inspectMedia(afterId);
+        } catch (error) {
+          button.disabled = false;
+          showNotice(error.message, 'error');
+        }
+      });
+    } catch (error) {
+      modalContent.innerHTML = `<div class="vdb-modal-head"><div><h2>Could not inspect media</h2></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-danger-box"><strong>${esc(error.message)}</strong></div></div>`;
+    }
+  }
+
   function bindCleanupEvents() {
+    $('#vdb-inspect-duplicates')?.addEventListener('click', inspectDuplicateMetadata);
+    $('#vdb-inspect-media')?.addEventListener('click', () => inspectMedia(0));
     $$('[data-clean-preview]', app).forEach(button => button.addEventListener('click', () => previewCleanup(button.dataset.cleanPreview)));
     $$('[data-clean-run]', app).forEach(button => button.addEventListener('click', () => confirmCleanup(button.dataset.cleanRun)));
     $('#vdb-clean-all-safe')?.addEventListener('click', () => {
       const safe = (state.cleanup?.categories || []).filter(item => item.risk === 'safe' && Number(item.count || 0) > 0);
       if (!safe.length) return;
-      openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Safe cleanup</span><h2>Clean ${number(safe.length)} safe categories?</h2><p>${number(safe.reduce((sum, item) => sum + Number(item.count || 0), 0))} candidate(s) match the current retention rules.</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-form-note"><strong>Only Safe categories are included.</strong><span>Review and Advanced cleanup categories are never included in this bulk action.</span></div><div class="vdb-clean-preview-list">${safe.map(item => `<div><strong>${esc(item.title)}</strong><small>${number(item.count)} candidate(s)</small></div>`).join('')}</div></div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-primary" id="vdb-confirm-clean-safe">Clean safe items</button></div>`);
-      $('#vdb-confirm-clean-safe', modal)?.addEventListener('click', () => runCleanupCategories(safe.map(item => item.key)));
+      openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Safe cleanup</span><h2>Clean ${number(safe.length)} safe categories?</h2><p>${number(safe.reduce((sum, item) => sum + Number(item.count || 0), 0))} candidate(s) match the current retention rules.</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-form-note"><strong>Only Safe categories are included.</strong><span>Review and Advanced cleanup categories are never included in this bulk action.</span></div><div class="vdb-clean-preview-list">${safe.map(item => `<div><strong>${esc(item.title)}</strong><small>${number(item.count)} candidate(s)</small></div>`).join('')}</div><label class="vdb-confirm-check"><input type="checkbox" id="vdb-clean-all-confirm"><span><strong>I confirm this bulk cleanup.</strong><small>The selected items will be permanently removed.</small></span></label></div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button is-primary" id="vdb-confirm-clean-safe" disabled>Clean safe items</button></div>`);
+      const bulkConfirm = $('#vdb-clean-all-confirm', modal);
+      const bulkButton = $('#vdb-confirm-clean-safe', modal);
+      bulkConfirm?.addEventListener('change', () => { bulkButton.disabled = !bulkConfirm.checked; });
+      bulkButton?.addEventListener('click', () => runCleanupCategories(safe.map(item => item.key), Object.fromEntries(safe.map(item => [item.key, `safe:${item.key}`]))));
     });
 
     const refreshFromRules = debounce(() => {
@@ -1094,9 +1175,10 @@
       const overheadNote = table.raw_free_bytes > 0 && table.free_bytes === 0
         ? `<small>${esc(table.overhead_note)}</small>`
         : (!table.overhead_reliable && table.free_bytes > 0 ? `<small>${esc(ratio ? `${ratio} · InnoDB estimate` : 'InnoDB estimate')}</small>` : (ratio ? `<small>${esc(ratio)}</small>` : ''));
+      const scope = table.scope === 'external' ? 'Other prefix' : (table.scope === 'network' ? 'Network / other site' : 'Site prefix');
       return `<tr data-maint-row="${attr(table.name)}" data-maint-status="${attr(status)}" data-maint-search="${attr(`${table.name} ${table.engine} ${table.reason}`.toLowerCase())}">
         <td><input class="vdb-tool-check" type="checkbox" value="${attr(table.name)}"></td>
-        <td class="vdb-maint-table-name"><strong>${esc(table.name)}</strong><small>${esc(table.reason)}</small></td>
+        <td class="vdb-maint-table-name"><strong>${esc(table.name)}</strong><small>${esc(scope)}${table.large_table ? ` · Large table (${esc(bytes(table.size_bytes))})` : ''}</small><small>${esc(table.reason)}</small></td>
         <td><span class="vdb-engine-badge">${esc(table.engine || '—')}</span></td>
         <td>${number(table.rows)}</td>
         <td>${esc(bytes(table.data_bytes))}</td>
@@ -1122,12 +1204,22 @@
       ? (server.innodb_file_per_table ? 'InnoDB file-per-table ON' : 'InnoDB file-per-table OFF')
       : 'InnoDB file-per-table unknown';
     const serverDetail = `${server.type || 'Database'} ${server.version || ''} · ${filePerTable}`;
+    const pagination = data.pagination || {};
+    const scanned = Number(summary.scanned_count ?? (data.tables || []).length);
+    const total = Number(summary.table_count || scanned);
+    const partial = scanned < total;
+    const notes = (state.maintenanceNotes || []).slice(0, 12);
+    const report = notes.length
+      ? `<section class="vdb-maint-notes"><strong>Latest server messages</strong><ul>${notes.map(note => `<li>${esc(note)}</li>`).join('')}</ul></section>` : '';
+    const restriction = server.optimize_restricted
+      ? `<div class="vdb-tool-warning"><strong>Optimization restricted by hosting</strong><span>${esc(server.optimize_restriction_reason || 'This host does not permit OPTIMIZE TABLE.')}</span></div>`
+      : '';
 
     app.innerHTML = `
       <section class="vdb-metrics vdb-maint-metrics">
-        ${metric('Reported free space', bytes(summary.overhead_bytes), 'A diagnostic signal, not guaranteed reclaimable disk space', 'spark', summary.overhead_bytes > 0 ? 'warn' : '')}
-        ${metric('Recommended', number(summary.recommended_count), `${number(summary.table_count)} tables scanned with conservative thresholds`, 'bolt', summary.recommended_count > 0 ? 'success' : '')}
-        ${metric('Optimization available', `${number(summary.optimizable_count)}/${number(summary.table_count)}`, `${number(summary.repairable_count || 0)} table(s) also support guarded REPAIR`, 'database')}
+        ${metric('Reported free space (scanned)', bytes(summary.overhead_bytes), 'Storage-engine estimate for scanned tables; not guaranteed disk space', 'spark', summary.overhead_bytes > 0 ? 'warn' : '')}
+        ${metric('Recommended', number(summary.recommended_count), `${number(scanned)} of ${number(total)} tables inspected`, 'bolt', summary.recommended_count > 0 ? 'success' : '')}
+        ${metric('Optimization available', `${number(summary.optimizable_count)}/${number(scanned)}`, `${number(summary.repairable_count || 0)} scanned table(s) also support REPAIR`, 'database')}
         ${metric('Database server', `${server.type || 'Unknown'} ${server.version || ''}`, filePerTable, 'rows')}
       </section>
 
@@ -1141,7 +1233,9 @@
           <strong>Destructive maintenance stays guarded</strong>
           <span>REPAIR and OPTIMIZE require explicit confirmation on both the interface and server. Keep a recent backup for important production databases.</span>
         </div>
+        ${restriction}
       </section>
+      ${report}
 
       <section class="vdb-panel vdb-optimize-panel">
         <div class="vdb-panel-head vdb-optimize-head">
@@ -1162,12 +1256,14 @@
             <option value="noop">No optimization needed</option>
             <option value="blocked">Not recommended</option>
             <option value="unsupported">Optimize unsupported</option>
+            <option value="external">Other / network prefix</option>
           </select>
           <button class="vdb-button is-ghost" id="vdb-select-recommended">Select recommended</button>
           <button class="vdb-button is-text" id="vdb-clear-selected">Clear selection</button>
         </div>
-        <div class="vdb-tools-selectbar"><label><input type="checkbox" id="vdb-select-all-tools"> <span>Select visible tables</span></label><span><b id="vdb-visible-count">${number(summary.table_count)}</b> visible · <b id="vdb-selected-count">0</b> selected</span></div>
+        <div class="vdb-tools-selectbar"><label><input type="checkbox" id="vdb-select-all-tools"> <span>Select visible tables</span></label><span><b id="vdb-visible-count">${number(scanned)}</b> visible of ${number(total)} total · <b id="vdb-selected-count">0</b> selected</span></div>
         <div class="vdb-table-scroll"><table class="vdb-data-table vdb-maint-table"><thead><tr><th></th><th>Table</th><th>Engine</th><th>Rows</th><th>Data</th><th>Indexes</th><th>Reported free</th><th>Optimization</th><th>Actions</th></tr></thead><tbody>${maintenanceRows(data)}</tbody></table></div>
+        ${pagination.has_more ? `<div class="vdb-maint-pager"><span>${number(scanned)} of ${number(total)} tables inspected. Totals above currently reflect scanned tables only.</span><button class="vdb-button is-ghost" id="vdb-maint-load-more">Load next ${number(Math.min(Number(pagination.per_page || 75), total - scanned))} tables</button></div>` : (partial ? '' : `<div class="vdb-maint-pager"><span>All ${number(total)} tables inspected.</span></div>`)}
         <div class="vdb-maint-footnote"><strong>How Volixta decides:</strong> CHECK/ANALYZE provide diagnostics without exposing arbitrary SQL. REPAIR is limited to supported engines. InnoDB <code>DATA_FREE</code> is never presented as guaranteed reclaimable disk space, and shared-tablespace values are hidden.</div>
       </section>`;
 
@@ -1177,9 +1273,59 @@
 
   async function loadMaintenance(showLoader = true) {
     if (showLoader) loading('Inspecting physical table optimization opportunities…');
-    const data = await api('/maintenance');
+    const data = await api('/maintenance?page=1&per_page=75');
     renderMaintenance(data);
     return data;
+  }
+
+  function combineMaintenancePages(current, next) {
+    const tables = [...(current.tables || []), ...(next.tables || [])];
+    tables.sort((a, b) => {
+      if (!!a.recommended !== !!b.recommended) return a.recommended ? -1 : 1;
+      if (Number(a.free_bytes) !== Number(b.free_bytes)) return Number(b.free_bytes) - Number(a.free_bytes);
+      return String(a.name).localeCompare(String(b.name));
+    });
+    const total = Number(next.pagination?.total ?? tables.length);
+    return {
+      server: next.server,
+      tables,
+      pagination: next.pagination,
+      summary: {
+        table_count: total,
+        scanned_count: tables.length,
+        supported_count: tables.filter(table => table.supported).length,
+        optimizable_count: tables.filter(table => table.optimizable).length,
+        recommended_count: tables.filter(table => table.recommended).length,
+        repairable_count: tables.filter(table => table.repairable).length,
+        size_bytes: tables.reduce((totalSize, table) => totalSize + Number(table.size_bytes || 0), 0),
+        overhead_bytes: tables.reduce((free, table) => free + (table.optimizable ? Number(table.free_bytes || 0) : 0), 0),
+      },
+    };
+  }
+
+  async function loadMoreMaintenance() {
+    const current = state.maintenance;
+    const nextPage = current?.pagination?.next_page;
+    if (!nextPage) return;
+    const button = $('#vdb-maint-load-more');
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Loading tables…';
+    }
+    try {
+      const response = await api(`/maintenance?page=${encodeURIComponent(nextPage)}&per_page=${encodeURIComponent(current.pagination.per_page || 75)}`);
+      const selected = new Set(selectedMaintenanceNames());
+      const merged = combineMaintenancePages(current, response);
+      renderMaintenance(merged);
+      $$('.vdb-tool-check', app).forEach(check => { check.checked = selected.has(check.value); });
+      updateMaintenanceSelection();
+    } catch (error) {
+      showNotice(`Could not load more tables: ${error.message}`, 'error');
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Retry loading tables';
+      }
+    }
   }
 
   function visibleMaintenanceRows() {
@@ -1208,7 +1354,8 @@
     $$('[data-maint-row]', app).forEach(row => {
       const matchesSearch = !query || String(row.dataset.maintSearch || '').includes(query);
       const status = row.dataset.maintStatus || '';
-      const matchesFilter = filter === 'all' || status === filter || (filter === 'actionable' && ['recommended', 'available', 'noop'].includes(status));
+      const table = tableByName(row.dataset.maintRow || '');
+      const matchesFilter = filter === 'all' || status === filter || (filter === 'actionable' && ['recommended', 'available', 'noop'].includes(status)) || (filter === 'external' && table?.scope !== 'site');
       row.hidden = !(matchesSearch && matchesFilter);
     });
     updateMaintenanceSelection();
@@ -1223,6 +1370,7 @@
   }
 
   function bindMaintenanceEvents() {
+    $('#vdb-maint-load-more')?.addEventListener('click', loadMoreMaintenance);
     $$('.vdb-tool-check', app).forEach(check => check.addEventListener('change', updateMaintenanceSelection));
     $('#vdb-select-all-tools')?.addEventListener('change', event => {
       visibleMaintenanceRows().forEach(row => {
@@ -1290,14 +1438,18 @@
   function openMaintenanceConfirmation(action, tables) {
     const isOptimize = action === 'OPTIMIZE';
     const overhead = tables.reduce((sum, table) => sum + Number(table.free_bytes || 0), 0);
-    const preview = tables.slice(0, 6).map(table => `<li><strong>${esc(table.name)}</strong><span>${esc(table.engine)}${isOptimize ? ` · ${esc(bytes(table.free_bytes))} overhead` : ''}</span></li>`).join('');
+    const preview = tables.slice(0, 6).map(table => `<li><strong>${esc(table.name)}</strong><span>${esc(table.engine)} · ${esc(bytes(table.size_bytes))}${table.scope !== 'site' ? ' · Other / network prefix' : ''}${table.large_table ? ' · LARGE TABLE' : ''}${isOptimize ? ` · ${esc(bytes(table.free_bytes))} reported free` : ''}</span></li>`).join('');
     const more = tables.length > 6 ? `<li class="is-more">+ ${number(tables.length - 6)} more table(s)</li>` : '';
     const title = isOptimize ? `Optimize ${number(tables.length)} table(s)?` : `Repair ${number(tables.length)} table(s)?`;
-    const detail = isOptimize ? `Estimated reported overhead: ${esc(bytes(overhead))}` : 'Repair is limited to storage engines that support this maintenance command.';
+    const detail = isOptimize ? `Reported internal free-space estimate: ${esc(bytes(overhead))} (not guaranteed recoverable disk space)` : 'Repair is limited to storage engines that support this maintenance command.';
+    const largeCount = tables.filter(table => table.large_table).length;
+    const outsideCount = tables.filter(table => table.scope !== 'site').length;
     const warningTitle = isOptimize ? 'Optimization may rebuild tables' : 'Repair can rewrite table data and indexes';
-    const warningText = isOptimize
-      ? 'On a busy production site this can temporarily increase database load or lock a table. The displayed overhead is an estimate, especially for InnoDB.'
-      : 'Use REPAIR only after CHECK indicates a problem or when you have a specific reason. Keep a backup of important data.';
+    const warningText = (isOptimize
+      ? 'This can temporarily increase disk usage and database load, and can lock tables. InnoDB overhead is not a promise of recovered disk space.'
+      : 'Use REPAIR only after CHECK indicates a problem or when you have a specific reason. Keep a backup of important data.')
+      + (largeCount ? ` ${largeCount} large table(s) (512 MB or more): allow extra disk space and run during low traffic.` : '')
+      + (outsideCount ? ` ${outsideCount} selected table(s) have a different or network prefix; confirm ownership before proceeding.` : '');
     openModal(`<div class="vdb-modal-head"><div><span class="vdb-eyebrow">Confirm maintenance</span><h2>${title}</h2><p>${detail}</p></div><button class="vdb-modal-close" data-close-modal>×</button></div><div class="vdb-modal-body"><div class="vdb-opt-confirm-warning"><strong>${warningTitle}</strong><p>${warningText}</p></div><ul class="vdb-opt-confirm-list">${preview}${more}</ul><label class="vdb-confirm-check"><input type="checkbox" id="vdb-maint-confirm-check"><span><strong>I understand the operation and have a recent backup if this site is important.</strong><small>This confirmation is required before running ${action}.</small></span></label></div><div class="vdb-modal-footer"><button class="vdb-button is-ghost" data-close-modal>Cancel</button><button class="vdb-button ${isOptimize ? 'is-primary' : 'is-danger'}" id="vdb-confirm-maintenance" disabled>${isOptimize ? 'Optimize tables' : 'Repair tables'}</button></div>`);
     const checkbox = $('#vdb-maint-confirm-check', modal);
     const confirm = $('#vdb-confirm-maintenance', modal);
@@ -1320,6 +1472,9 @@
     buttons.forEach(button => { button.disabled = true; });
     let succeeded = 0;
     let reclaimed = 0;
+    let innodbFreeChange = 0;
+    let warningsCount = 0;
+    const maintenanceNotes = [];
     const labels = { CHECK: 'Check', ANALYZE: 'Analyze', REPAIR: 'Repair', OPTIMIZE: 'Optimize' };
     const running = { CHECK: 'Checking', ANALYZE: 'Analyzing', REPAIR: 'Repairing', OPTIMIZE: 'Optimizing' };
 
@@ -1335,12 +1490,18 @@
         const result = await api('/table/action', { method: 'POST', body: JSON.stringify({ table: name, action, confirmation }) });
         const messages = (result.result || []).map(item => item.Msg_text).filter(Boolean);
         reclaimed += Number(result.estimated_reclaimed_bytes || 0);
+        innodbFreeChange += Number(result.innodb_internal_free_change_bytes || 0);
+        const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+        warningsCount += warnings.length;
+        warnings.forEach(message => maintenanceNotes.push(`${name}: ${message}`));
         if (status) {
           status.className = 'vdb-tool-status is-success';
-          status.textContent = messages[0] || 'Done';
+          status.textContent = warnings.length ? `OK · ${warnings.join(' · ')}` : (messages.find(message => message === 'OK') || messages[0] || 'Done');
+          status.title = warnings.join(' · ');
         }
         succeeded += 1;
       } catch (error) {
+        maintenanceNotes.push(`${name}: ${error.message}`);
         if (status) {
           status.className = 'vdb-tool-status is-error';
           status.textContent = error.message;
@@ -1349,12 +1510,15 @@
     }
 
     buttons.forEach(button => { button.disabled = false; });
+    state.maintenanceNotes = maintenanceNotes;
     const label = labels[action] || action;
-    const suffix = action === 'OPTIMIZE' && reclaimed > 0 ? ` · estimated ${bytes(reclaimed)} reclaimed` : '';
-    showNotice(`${label} finished for ${succeeded}/${uniqueNames.length} table(s)${suffix}.`, succeeded === uniqueNames.length ? 'success' : 'error');
+    const suffix = action === 'OPTIMIZE'
+      ? `${reclaimed > 0 ? ` · ${bytes(reclaimed)} decrease in reported free space (non-InnoDB)` : ''}${innodbFreeChange > 0 ? ` · ${bytes(innodbFreeChange)} InnoDB internal free-space change (not disk reclaimed)` : ''}`
+      : '';
+    showNotice(`${label} finished for ${succeeded}/${uniqueNames.length} table(s)${suffix}${warningsCount ? ` · ${warningsCount} server note(s)` : ''}.`, succeeded === uniqueNames.length ? 'success' : 'error');
 
     try {
-      const fresh = await api('/maintenance');
+      const fresh = await api('/maintenance?page=1&per_page=75');
       renderMaintenance(fresh);
     } catch (error) {
       // Keep the current table and status messages if the refresh fails.

@@ -4,19 +4,19 @@ Tags: database manager, database browser, database optimization, database, searc
 Requires at least: 6.2
 Requires PHP: 8.0
 Tested up to: 7.1
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Manage, browse, clean and optimize your WordPress database. Explore tables, manage options and safely remove unnecessary data.
+Manage, browse, clean and optimize your WordPress database. Explore tables, manage options, remove unnecessary data and improve database health.
 
 == Description ==
 
-Volixta Database Manager is a WordPress database management plugin that helps you explore database tables, manage WordPress options, clean unnecessary data and optimize database performance directly from your WordPress dashboard.
+Volixta Database Manager is a WordPress database management plugin that helps you browse database tables, manage WordPress options, clean unnecessary data and optimize database performance directly from your WordPress dashboard.
 
-Browse and search database tables, inspect stored data, remove expired transients, clean old revisions, detect orphaned metadata and maintain database tables using built-in diagnostic and optimization tools.
+Explore and search database tables, inspect stored data, remove expired transients, clean old revisions, detect orphaned and duplicate metadata, review potentially unused media and maintain database tables with built-in diagnostic and optimization tools.
 
-Designed with safety in mind, Volixta Database Manager provides controlled editing, confirmation for database changes and reliable cleanup tools — without exposing an unrestricted SQL console.
+Designed with safety in mind, Volixta Database Manager provides controlled editing, cleanup previews, confirmation for sensitive operations and scheduled database maintenance — without exposing an unrestricted SQL console.
 
 = Database overview =
 
@@ -30,7 +30,7 @@ Designed with safety in mind, Volixta Database Manager provides controlled editi
 
 * Discover Volixta Analytics Lite, Volixta SSL & Security Headers and Volixta Booking.
 * Show installed and active statuses for free plugins already on the site.
-* Install and activate free plugins through the native WordPress permission-checked, nonce-protected workflows.
+* Install and activate free plugins through native WordPress permission-checked, nonce-protected workflows.
 * Open active plugins or visit their official WordPress.org listings.
 * Follow the current Immersive, Focus or Standard workspace design.
 
@@ -54,33 +54,34 @@ Designed with safety in mind, Volixta Database Manager provides controlled editi
 
 = Database Cleanup =
 
-Cleanup actions are separated into Safe, Review and Advanced risk levels so potentially destructive operations are never mixed with routine maintenance.
+Clean unnecessary WordPress database records using built-in cleanup tools, retention settings and confirmation workflows. Actions are organized into Safe, Review and Advanced risk levels.
 
-* Keep the newest post revisions per post and apply a minimum age.
-* Remove expired transients safely.
-* Clean old auto-drafts, trash, spam and trashed comments using retention rules.
-* Review old unapproved comments, approved pingbacks and approved trackbacks before cleanup.
+* Keep the newest post revisions per post and remove older revisions based on retention settings.
+* Remove expired transients, old auto-drafts, trashed posts, spam and trashed comments.
+* Review old unapproved comments, pingbacks and trackbacks before cleanup.
 * Detect and clean orphaned post, comment and user metadata.
-* Detect attachment posts whose referenced parent no longer exists; attachment files are removed through WordPress APIs.
-* Detect broken taxonomy relationships.
-* Process cleanup in batches with live progress feedback.
-* Require server-side confirmation for Review and Advanced cleanup categories.
-* Optionally schedule Daily, Weekly or Monthly automatic cleanup for Safe categories only.
-* Continue very large scheduled cleanup jobs through bounded WP-Cron continuation runs.
+* Detect duplicate metadata across posts, comments, users and terms with a read-only report.
+* Preview and clean outdated WordPress oEmbed caches with explicit confirmation.
+* Identify potentially unused WordPress media with a read-only report and configurable exclusions.
+* Detect orphaned attachments and broken taxonomy relationships.
+* Preview cleanup candidates and process database cleanup in manageable batches.
+* Review cleanup history and previous maintenance activity.
+* Schedule Daily, Weekly or Monthly automatic database cleanup for eligible Safe categories.
+* Continue large scheduled cleanup jobs through bounded WP-Cron runs.
 
 = Table maintenance and optimization =
 
-Logical cleanup and physical table maintenance are intentionally kept separate.
+Inspect and maintain WordPress database tables using dedicated diagnostic and optimization tools. Database cleanup and physical table maintenance are handled separately.
 
-* Inspect MySQL, MariaDB and Percona table/storage-engine information.
-* Use conservative reported-free-space recommendations, including stricter handling for InnoDB.
+* Inspect MySQL, MariaDB and Percona table and storage-engine information.
+* Review reported free space and conservative optimization recommendations, including stricter handling for InnoDB.
 * Run CHECK TABLE and ANALYZE TABLE diagnostics.
 * Run guarded REPAIR TABLE only for supported storage engines.
 * Run guarded OPTIMIZE TABLE with explicit confirmation and per-table feedback.
 
 = Safety by design =
 
-Volixta Database Manager provides flexible database management with built-in safeguards for important operations.
+Volixta Database Manager provides database management and cleanup features with safeguards for important WordPress data.
 
 * Single-site access requires the WordPress `manage_options` capability.
 * On Multisite, database-wide access requires a Super Administrator with `manage_network_options`.
@@ -90,6 +91,10 @@ Volixta Database Manager provides flexible database management with built-in saf
 * Supported WordPress core tables use controlled editing and deletion.
 * Sensitive WordPress data and API credentials remain protected.
 * Serialized options are protected from direct editing.
+* Duplicate metadata and potentially unused media reports are read-only.
+* Potentially unused media is not automatically deleted by the media report.
+* Outdated oEmbed cache cleanup requires explicit confirmation.
+* Automatic cleanup is limited to eligible Safe categories.
 * Cleanup and table maintenance operations include additional safety checks.
 * The plugin does not expose an arbitrary SQL console.
 * The plugin does not make background telemetry or tracking requests.
@@ -115,6 +120,16 @@ Volixta Database Manager provides flexible database management with built-in saf
 ---
 
 == Changelog ==
+
+= 1.0.6 – 2026-10-10 =
+* Improved table optimization and compatibility with different hosting environments.
+* Enhanced performance when managing large databases.
+* Improved database cleanup and scheduled task management.
+* Added cleanup history and safer confirmation workflows.
+* Added duplicate metadata detection and preview.
+* Added cleanup for outdated oEmbed caches.
+* Added a report for potentially unused media.
+* General security, performance and stability improvements.
 
 = 1.0.5 – 2026-10-09 =
 * Improved compatibility with WordPress and third-party plugin settings.

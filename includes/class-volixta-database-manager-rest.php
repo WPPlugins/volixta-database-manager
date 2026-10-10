@@ -54,6 +54,9 @@ final class Volixta_Database_Manager_REST {
         self::route('/cleanup/preview', WP_REST_Server::READABLE, [__CLASS__, 'cleanup_preview']);
         self::route('/cleanup/run', WP_REST_Server::CREATABLE, [__CLASS__, 'cleanup_run']);
         self::route('/cleanup/settings', WP_REST_Server::CREATABLE, [__CLASS__, 'cleanup_settings']);
+        self::route('/cleanup/duplicate-metadata', WP_REST_Server::READABLE, [__CLASS__, 'duplicate_metadata']);
+        self::route('/cleanup/media-report', WP_REST_Server::READABLE, [__CLASS__, 'media_report']);
+        self::route('/cleanup/media-exclusions', WP_REST_Server::CREATABLE, [__CLASS__, 'media_exclusions']);
         self::route('/options', WP_REST_Server::READABLE, [__CLASS__, 'options']);
         self::route('/option/update', WP_REST_Server::CREATABLE, [__CLASS__, 'update_option']);
         self::route('/option/delete', WP_REST_Server::CREATABLE, [__CLASS__, 'delete_option']);
@@ -117,8 +120,13 @@ final class Volixta_Database_Manager_REST {
         } catch (Throwable $e) { return self::exception($e); }
     }
 
-    public static function maintenance(): WP_REST_Response|WP_Error {
-        try { return rest_ensure_response(self::db()->get_maintenance()); }
+    public static function maintenance(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        try {
+            return rest_ensure_response(self::db()->get_maintenance(
+                max(1, absint($request->get_param('page') ?: 1)),
+                max(1, min(150, absint($request->get_param('per_page') ?: 75)))
+            ));
+        }
         catch (Throwable $e) { return self::exception($e); }
     }
 
@@ -186,6 +194,32 @@ final class Volixta_Database_Manager_REST {
                 Volixta_Database_Manager::sync_cleanup_schedule($settings);
             }
             return rest_ensure_response(['success' => true, 'settings' => $settings]);
+        } catch (Throwable $e) { return self::exception($e); }
+    }
+
+    public static function duplicate_metadata(): WP_REST_Response|WP_Error {
+        try { return rest_ensure_response((new Volixta_Database_Manager_Insights())->duplicate_metadata_report()); }
+        catch (Throwable $e) { return self::exception($e); }
+    }
+
+    public static function media_report(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        try {
+            return rest_ensure_response((new Volixta_Database_Manager_Insights())->media_report(
+                max(0, absint($request->get_param('after_id')))
+            ));
+        } catch (Throwable $e) { return self::exception($e); }
+    }
+
+    public static function media_exclusions(WP_REST_Request $request): WP_REST_Response|WP_Error {
+        try {
+            $payload = $request->get_json_params();
+            if (!is_array($payload) || !isset($payload['ids']) || !is_array($payload['ids'])) {
+                throw new InvalidArgumentException('A list of attachment IDs is required.');
+            }
+            return rest_ensure_response([
+                'success' => true,
+                'ids' => (new Volixta_Database_Manager_Insights())->set_media_exclusions($payload['ids']),
+            ]);
         } catch (Throwable $e) { return self::exception($e); }
     }
 

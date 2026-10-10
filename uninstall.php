@@ -10,11 +10,15 @@ function volixta_dbm_uninstall_current_site(): void {
     wp_clear_scheduled_hook('volixta_dbm_cleanup_event');
     wp_clear_scheduled_hook('volixta_dbm_cleanup_continue_event');
     delete_transient('volixta_dbm_cleanup_lock');
+    delete_option('volixta_dbm_cleanup_run_lock');
+    delete_option('volixta_dbm_cleanup_history');
+    delete_option('volixta_dbm_cleanup_last_status');
 
     foreach ([
         'volixta_dbm_version',
         'volixta_dbm_rows_per_page',
         'volixta_dbm_cleanup_settings',
+        'volixta_dbm_media_report_exclusions',
         'volixta_dbm_cleanup_last_run',
         'volixta_dbm_interface_mode',
         'volixta_dbm_setup_completed',

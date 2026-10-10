@@ -1632,3 +1632,46 @@ body.vdb-mode-standard .vdb-ecosystem-icon.is-booking { color:#a66b16; backgroun
 @media (max-width:1200px) { .vdb-ecosystem-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:700px) { .vdb-ecosystem-grid { grid-template-columns:1fr; } .vdb-ecosystem-card { min-height:0; padding:18px; } .vdb-ecosystem-note { flex-direction:column; } }
 @media (max-width:420px) { .vdb-ecosystem-actions { display:grid; grid-template-columns:1fr; } .vdb-ecosystem-actions .vdb-button { width:100%; } }
+
+/* Optimization table batches and clearer maintenance notes. */
+.vdb-maint-pager { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-top:1px solid var(--vdb-border, rgba(127,127,127,.18)); font-size:12px; }
+.vdb-maint-table-name small + small { margin-top:3px; }
+.vdb-maint-notes { margin:0 0 16px; padding:12px 16px; border:1px solid var(--vdb-border, rgba(127,127,127,.2)); border-radius:12px; font-size:13px; }
+.vdb-maint-notes strong { display:block; margin-bottom:6px; }
+.vdb-maint-notes ul { margin:0 0 0 18px; list-style:disc; overflow-wrap:anywhere; }
+
+/* Scheduled cleanup activity uses the existing palette tokens. */
+.vdb-clean-history-list { display: grid; padding: 0 24px 20px; gap: 10px; }
+.vdb-clean-history-item { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 16px; row-gap: 3px; border-bottom: 1px solid var(--vdb-border, rgba(128, 144, 155, .16)); padding-bottom: 9px; }
+.vdb-clean-history-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.vdb-clean-history-item strong { font-size: 12px; }
+.vdb-clean-history-item span { color: var(--vdb-muted, #8897a1); font-size: 12px; }
+@media (max-width: 600px) { .vdb-clean-history-list { padding: 0 16px 16px; } }
+
+/* On-demand, read-only cleanup insights. Reuse the existing card and palette design. */
+.vdb-insight-card { min-height:195px; }
+.vdb-insights-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.vdb-insights-summary { color:#93a9d2; margin:12px 0; font-size:11px; line-height:1.6; }
+.vdb-insights-exclusions { display:grid; gap:8px; margin-top:20px; padding:14px; border:1px solid rgba(88,125,213,.22); border-radius:10px; background:rgba(90,130,214,.055); }
+.vdb-insights-exclusions label { color:#dceaff; font-size:11px; font-weight:700; }
+.vdb-insights-exclusions small { color:#9daece; font-size:10px; line-height:1.5; }
+.vdb-insights-exclusion-row { display:flex; gap:8px; min-width:0; }
+.vdb-insights-exclusion-row input { flex:1; min-width:0; padding:8px 10px; color:#e3edff; border:1px solid rgba(96,145,226,.3); border-radius:8px; background:rgba(7,18,50,.8); }
+.vdb-insights-link { display:inline-block; margin-top:4px; color:#8ad3ff; font-size:10px; text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
+body.vdb-mode-focus .vdb-insights-summary,
+body.vdb-mode-focus .vdb-insights-exclusions small { color:#abbcba; }
+body.vdb-mode-focus .vdb-insights-exclusions { border-color:#405250; background:#1a2625; }
+body.vdb-mode-focus .vdb-insights-exclusions label { color:#e0efeb; }
+body.vdb-mode-focus .vdb-insights-exclusion-row input { color:#e8f2ef; background:#141d21; border-color:#445652; }
+body.vdb-mode-focus .vdb-insights-link { color:#8dd8c6; }
+body.vdb-mode-standard .vdb-insights-summary,
+body.vdb-mode-standard .vdb-insights-exclusions small { color:#646970; }
+body.vdb-mode-standard .vdb-insights-exclusions { border-color:#dcdcde; background:#f6f7f7; }
+body.vdb-mode-standard .vdb-insights-exclusions label { color:#1d2327; }
+body.vdb-mode-standard .vdb-insights-exclusion-row input { color:#1d2327; border-color:#8c8f94; background:#fff; }
+body.vdb-mode-standard .vdb-insights-link { color:#2271b1; }
+@media (max-width:700px) {
+  .vdb-insights-grid { grid-template-columns:minmax(0,1fr); }
+  .vdb-insights-exclusion-row { flex-direction:column; }
+  .vdb-insights-exclusion-row .vdb-button { width:100%; }
+}

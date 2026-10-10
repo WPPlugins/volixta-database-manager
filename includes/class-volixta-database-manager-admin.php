@@ -180,7 +180,7 @@ final class Volixta_Database_Manager_Admin {
             <div class="vdb-sidebar-spacer"></div>
             <div class="vdb-sidebar-footer">
                 <div class="vdb-safe-note"><span class="vdb-safe-dot"></span><div><strong><?php esc_html_e('Safe mode', 'volixta-database-manager'); ?></strong><small><?php esc_html_e('No raw SQL console', 'volixta-database-manager'); ?></small></div></div>
-                <?php if (!Volixta_Database_Manager_Review::has_completed_review()): ?>
+                <?php if (Volixta_Database_Manager_Review::can_request_review()): ?>
                     <a class="vdb-sidebar-review" href="<?php echo esc_url(Volixta_Database_Manager_Review::review_url()); ?>" target="_blank" rel="noopener noreferrer">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>
                         <span><strong><?php esc_html_e('Leave a review', 'volixta-database-manager'); ?></strong><small><?php esc_html_e('Support Volixta on WordPress.org', 'volixta-database-manager'); ?></small></span>
@@ -398,7 +398,6 @@ final class Volixta_Database_Manager_Admin {
 
         $mode = self::interface_mode();
         $review_url = Volixta_Database_Manager_Review::review_url();
-        $review_completed = Volixta_Database_Manager_Review::has_completed_review();
         $overview_url = admin_url('admin.php?page=volixta-database');
         $cleanup_url = admin_url('admin.php?page=volixta-database-cleanup');
         $tools_url = admin_url('admin.php?page=volixta-database-tools');
@@ -454,7 +453,7 @@ final class Volixta_Database_Manager_Admin {
             </div>
             <div class="vdb-dashboard-actions">
                 <a class="vdb-dashboard-primary" href="<?php echo esc_url($overview_url); ?>"><?php esc_html_e('Open Database Manager', 'volixta-database-manager'); ?></a>
-                <?php if (!$review_completed): ?>
+                <?php if (Volixta_Database_Manager_Review::can_request_review()): ?>
                     <a class="vdb-dashboard-review" href="<?php echo esc_url($review_url); ?>" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">★</span><?php esc_html_e('Leave a review', 'volixta-database-manager'); ?></a>
                 <?php endif; ?>
             </div>

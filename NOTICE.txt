@@ -1,6 +1,6 @@
 Volixta Database Manager — Trademark & Licensing Notice
-Version: 1.0.5
-Date: 2026-10-09
+Version: 1.0.6
+Date: 2026-10-10
 
 Copyright © 2025 HELLO SITE LLC
 Branding/trademarks reserved; code licensed under GPL-2.0 or later.

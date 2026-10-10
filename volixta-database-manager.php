@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Volixta Database Manager
  * Description: A focused, modern WordPress database workspace for browsing, filtering, editing and maintaining database tables and options.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Author: HELLO SITE LLC
  * Text Domain: volixta-database-manager
  * Domain Path: /languages
@@ -13,7 +13,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('VOLIXTA_DBM_VERSION', '1.0.5');
+define('VOLIXTA_DBM_VERSION', '1.0.6');
 define('VOLIXTA_DBM_FILE', __FILE__);
 define('VOLIXTA_DBM_PATH', plugin_dir_path(__FILE__));
 define('VOLIXTA_DBM_URL', plugin_dir_url(__FILE__));
@@ -42,6 +42,7 @@ function volixta_dbm_asset_version(string $relative_path): string {
 }
 
 require_once VOLIXTA_DBM_PATH . 'includes/class-volixta-database-manager-db.php';
+require_once VOLIXTA_DBM_PATH . 'includes/class-volixta-database-manager-insights.php';
 require_once VOLIXTA_DBM_PATH . 'includes/class-volixta-database-manager-rest.php';
 require_once VOLIXTA_DBM_PATH . 'includes/class-volixta-database-manager-admin.php';
 require_once VOLIXTA_DBM_PATH . 'includes/class-volixta-database-manager-review.php';
@@ -114,36 +115,95 @@ final class Volixta_Database_Manager {
         wp_schedule_event(time() + $delay, $frequency, 'volixta_dbm_cleanup_event');
     }
 
+    /**
+     * An option name is unique in MySQL, unlike a transient check-then-set.
+     * Use compare-and-delete when replacing an expired owner to avoid deleting
+     * a new owner's lock if two cron requests arrive together.
+     */
+    private static function acquire_cleanup_lock(): string|false {
+        global $wpdb;
+        $key = 'volixta_dbm_cleanup_run_lock';
+        $token = wp_generate_uuid4();
+        $new_value = ['token' => $token, 'expires' => time() + (15 * MINUTE_IN_SECONDS)];
+        if (add_option('volixta_dbm_cleanup_run_lock', $new_value, '', false)) return $token;
+
+        $old = get_option('volixta_dbm_cleanup_run_lock', null);
+        if (!is_array($old) || (int) ($old['expires'] ?? 0) >= time()) return false;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Compare-and-delete is required to avoid removing a lock replaced by another cleanup process.
+        $removed = $wpdb->query($wpdb->prepare(
+            'DELETE FROM %i WHERE option_name = %s AND option_value = %s',
+            $wpdb->options, $key, maybe_serialize($old)
+        ));
+        if ($removed !== 1) return false;
+        wp_cache_delete($key, 'options');
+        wp_cache_delete('notoptions', 'options');
+        return add_option('volixta_dbm_cleanup_run_lock', $new_value, '', false) ? $token : false;
+    }
+
+    private static function release_cleanup_lock(string $token): void {
+        global $wpdb;
+        $key = 'volixta_dbm_cleanup_run_lock';
+        $existing = get_option('volixta_dbm_cleanup_run_lock', null);
+        if (!is_array($existing) || !hash_equals((string) ($existing['token'] ?? ''), $token)) return;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Atomically release only the lock owned by this cleanup run.
+        $removed = $wpdb->query($wpdb->prepare(
+            'DELETE FROM %i WHERE option_name = %s AND option_value = %s',
+            $wpdb->options, $key, maybe_serialize($existing)
+        ));
+        if ($removed === 1) {
+            wp_cache_delete($key, 'options');
+            wp_cache_delete('notoptions', 'options');
+        }
+    }
+
+    /** Keep a small, credential-free history for admin diagnostics. */
+    private static function log_scheduled_cleanup(array $entry): void {
+        $entry = array_merge(['time' => time(), 'status' => 'unknown', 'deleted' => 0, 'categories' => [], 'message' => ''], $entry);
+        $history = get_option('volixta_dbm_cleanup_history', []);
+        if (!is_array($history)) $history = [];
+        array_unshift($history, $entry);
+        update_option('volixta_dbm_cleanup_history', array_slice($history, 0, 20), false);
+        update_option('volixta_dbm_cleanup_last_status', $entry, false);
+    }
+
     public static function run_scheduled_cleanup(): void {
-        $lock_key = 'volixta_dbm_cleanup_lock';
-        if (get_transient($lock_key)) {
-            // A continuation must not be lost merely because another cleanup run still owns the lock.
+        $token = self::acquire_cleanup_lock();
+        if ($token === false) {
+            // A continuation must not be lost just because a prior batch is running.
             if (current_filter() === 'volixta_dbm_cleanup_continue_event' && !wp_next_scheduled('volixta_dbm_cleanup_continue_event')) {
                 wp_schedule_single_event(time() + (5 * MINUTE_IN_SECONDS), 'volixta_dbm_cleanup_continue_event');
             }
             return;
         }
-        set_transient($lock_key, 1, 10 * MINUTE_IN_SECONDS);
 
         try {
             $result = (new Volixta_Database_Manager_DB())->run_automatic_cleanup();
+            $warning = (string) ($result['warning'] ?? '');
+            self::log_scheduled_cleanup([
+                'status' => $warning !== '' ? 'skipped' : (!empty($result['errors']) ? 'warning' : (!empty($result['enabled']) ? 'completed' : 'disabled')),
+                'deleted' => max(0, (int) ($result['deleted'] ?? 0)),
+                'categories' => is_array($result['categories'] ?? null) ? $result['categories'] : [],
+                'message' => $warning !== '' ? $warning : (!empty($result['errors']) ? 'Some cleanup items could not be deleted.' : ''),
+            ]);
             if (!empty($result['enabled']) && !empty($result['has_more'])) {
                 if (!wp_next_scheduled('volixta_dbm_cleanup_continue_event')) {
                     wp_schedule_single_event(time() + MINUTE_IN_SECONDS, 'volixta_dbm_cleanup_continue_event');
                 }
             } else {
-                // Remove stale continuation events once the current cleanup pass is complete or disabled.
                 wp_clear_scheduled_hook('volixta_dbm_cleanup_continue_event');
             }
         } catch (Throwable $e) {
-            /**
-             * Fires when an automatic database cleanup pass fails.
-             *
-             * @param Throwable $e The cleanup exception.
-             */
+            self::log_scheduled_cleanup([
+                'status' => 'error',
+                'message' => 'The scheduled cleanup stopped unexpectedly. Review the site error log.',
+            ]);
+            if (!wp_next_scheduled('volixta_dbm_cleanup_continue_event')) {
+                wp_schedule_single_event(time() + (5 * MINUTE_IN_SECONDS), 'volixta_dbm_cleanup_continue_event');
+            }
+            /** Fires when an automatic database cleanup pass fails. */
             do_action('volixta_dbm_cleanup_failed', $e);
         } finally {
-            delete_transient($lock_key);
+            self::release_cleanup_lock($token);
         }
     }
 
@@ -176,7 +236,8 @@ final class Volixta_Database_Manager {
     public static function deactivate(): void {
         wp_clear_scheduled_hook('volixta_dbm_cleanup_event');
         wp_clear_scheduled_hook('volixta_dbm_cleanup_continue_event');
-        delete_transient('volixta_dbm_cleanup_lock');
+        delete_transient('volixta_dbm_cleanup_lock'); // Legacy pre-upgrade lock.
+        delete_option('volixta_dbm_cleanup_run_lock');
     }
 }
 

@@ -125,7 +125,14 @@ final class Volixta_Database_Manager_Setup_Wizard {
             $settings['automatic_enabled'] = filter_input(INPUT_POST, 'volixta_dbm_auto_cleanup', FILTER_UNSAFE_RAW) !== null;
             $frequency = sanitize_key(self::post('volixta_dbm_cleanup_frequency', 'weekly'));
             $settings['frequency'] = in_array($frequency, ['daily', 'weekly', 'monthly'], true) ? $frequency : 'weekly';
-            update_option('volixta_dbm_cleanup_settings', $settings, false);
+            // Match the same retention validation used by the Cleanup settings API.
+            // Do not schedule an automatic run if any configured limit is unsafe.
+            try {
+                $settings = $db->save_cleanup_settings($settings);
+            } catch (InvalidArgumentException $e) {
+                wp_safe_redirect(add_query_arg('setup_error', 'retention', self::wizard_url('cleanup')));
+                exit;
+            }
             Volixta_Database_Manager::sync_cleanup_schedule($settings);
             wp_safe_redirect(self::wizard_url('ready'));
             exit;
@@ -278,6 +285,12 @@ final class Volixta_Database_Manager_Setup_Wizard {
                         <span class="vdb-setup-eyebrow"><?php esc_html_e('Maintenance', 'volixta-database-manager'); ?></span>
                         <h1><?php esc_html_e('Automatic safe cleanup', 'volixta-database-manager'); ?></h1>
                         <p class="vdb-setup-lead"><?php esc_html_e('Volixta can periodically clean only the categories classified as Safe. Review and Advanced cleanup always remain manual.', 'volixta-database-manager'); ?></p>
+                        <?php if (self::query('setup_error') === 'retention'): ?>
+                            <div class="vdb-setup-validation" role="alert">
+                                <strong><?php esc_html_e('Automatic cleanup was not enabled.', 'volixta-database-manager'); ?></strong>
+                                <p><?php esc_html_e('One or more retention settings are set to zero. Continue with automatic cleanup disabled, then adjust the retention values on the Cleanup page before enabling it.', 'volixta-database-manager'); ?></p>
+                            </div>
+                        <?php endif; ?>
                         <form method="post">
                             <?php wp_nonce_field('volixta_dbm_setup_wizard', 'volixta_dbm_setup_nonce'); ?>
                             <input type="hidden" name="volixta_dbm_setup_step" value="cleanup">

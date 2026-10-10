@@ -95,6 +95,15 @@ body.vdb-setup-screen #wpbody-content { float:none; }
 .vdb-setup-frequency input { position:absolute; opacity:0; }
 .vdb-setup-frequency label span { display:grid; place-items:center; min-height:38px; border:1px solid var(--border); border-radius:9px; color:var(--muted); background:rgba(255,255,255,.018); font-size:10px; font-weight:700; }
 .vdb-setup-frequency input:checked + span { color:var(--text); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 11%,transparent); }
+.vdb-setup-validation { margin:0 0 17px; padding:13px 14px; border:1px solid #bd6c43; border-radius:10px; background:rgba(191,93,47,.11); }
+.vdb-setup-validation strong { display:block; color:#ffd4b7; font-size:11px; }
+.vdb-setup-validation p { margin:5px 0 0; color:#f0c3ad; font-size:10px; line-height:1.55; }
+body.vdb-setup-mode-standard .vdb-setup-validation { border-color:#c97a56; background:#fff0e9; }
+body.vdb-setup-mode-standard .vdb-setup-validation strong { color:#7e351d; }
+body.vdb-setup-mode-standard .vdb-setup-validation p { color:#713f31; }
+body.vdb-setup-mode-focus .vdb-setup-validation { border-color:#9a604f; background:#342722; }
+body.vdb-setup-mode-focus .vdb-setup-validation strong { color:#f0c1aa; }
+body.vdb-setup-mode-focus .vdb-setup-validation p { color:#d9ac9d; }
 .vdb-setup-safety { margin-top:17px; padding:13px 14px; border:1px solid rgba(53,231,138,.18); border-radius:10px; background:rgba(53,231,138,.045); }
 .vdb-setup-safety strong { color:#a9ecc4; font-size:10.5px; }
 .vdb-setup-safety p { margin:4px 0 0; color:#82a596; font-size:9.5px; line-height:1.5; }

@@ -408,6 +408,12 @@ final class Volixta_Database_Manager_DB {
             'innodb_file_per_table_available' => $file_per_table_raw !== null,
             'innodb_defragment' => $defragment,
             'innodb_defragment_available' => $defragment_raw !== null,
+            // Kinsta restricts table optimization because it can rebuild InnoDB tables.
+            // Use the same documented environment marker as WP-Optimize.
+            'optimize_restricted' => isset($_SERVER['KINSTA_CACHE_ZONE']),
+            'optimize_restriction_reason' => isset($_SERVER['KINSTA_CACHE_ZONE'])
+                ? 'This hosting environment restricts OPTIMIZE TABLE. Use your hosting provider’s maintenance tools.'
+                : '',
         ];
     }
 
@@ -422,6 +428,14 @@ final class Volixta_Database_Manager_DB {
             ];
         }
 
+        if (!empty($server['optimize_restricted'])) {
+            return [
+                'supported' => true,
+                'optimizable' => false,
+                'reason' => (string) ($server['optimize_restriction_reason'] ?? 'Table optimization is restricted on this host.'),
+            ];
+        }
+
         if (in_array($engine_normalized, ['MYISAM', 'ARCHIVE', 'ARIA'], true)) {
             return ['supported' => true, 'optimizable' => true, 'reason' => 'Supported storage engine.'];
         }
@@ -432,7 +446,7 @@ final class Volixta_Database_Manager_DB {
         $defragment = !empty($server['innodb_defragment']);
 
         if (in_array($type, ['MySQL', 'Percona'], true) && version_compare($version, '5.7', '>=')) {
-            return ['supported' => true, 'optimizable' => true, 'reason' => 'InnoDB online DDL is available on this server.'];
+            return ['supported' => true, 'optimizable' => true, 'reason' => 'InnoDB optimization can rebuild the table; schedule it during low-traffic periods.'];
         }
 
         if ($type === 'MariaDB') {
@@ -469,6 +483,14 @@ final class Volixta_Database_Manager_DB {
         $file_per_table = !empty($server['innodb_file_per_table']);
         $repairable = in_array($engine_normalized, ['MYISAM', 'ARCHIVE', 'CSV', 'ARIA'], true);
 
+        global $wpdb;
+        $site_prefix = (string) $wpdb->prefix;
+        $network_prefix = (string) $wpdb->base_prefix;
+        $scope = $site_prefix !== '' && str_starts_with($name, $site_prefix)
+            ? 'site'
+            : ($network_prefix !== '' && str_starts_with($name, $network_prefix) ? 'network' : 'external');
+        $large_table = $size_bytes >= (512 * 1024 * 1024);
+
         // DATA_FREE for a shared InnoDB tablespace is not attributable to one table.
         $effective_free = ($is_innodb && !$file_per_table) ? 0 : $raw_free;
         $ratio = $size_bytes > 0 ? min(1, $effective_free / $size_bytes) : 0.0;
@@ -495,6 +517,13 @@ final class Volixta_Database_Manager_DB {
             }
         }
 
+        // Other-prefix/network tables remain available for deliberate manual
+        // maintenance, but they should never be bulk recommended by default.
+        if ($scope !== 'site' && $recommended) {
+            $recommended = false;
+            $status = 'available';
+        }
+
         $reason = (string) ($capability['reason'] ?? '');
         if ($status === 'recommended' && $is_innodb) {
             $reason = 'Large InnoDB free-space signal with file-per-table enabled. Optimization may be worthwhile.';
@@ -505,10 +534,15 @@ final class Volixta_Database_Manager_DB {
         } elseif ($status === 'available' && $is_innodb) {
             $reason = 'OPTIMIZE is available, but Volixta does not see a strong enough signal to recommend rebuilding this InnoDB table.';
         }
+        if ($scope !== 'site' && $optimizable) {
+            $reason = 'Table outside the current site prefix. Review ownership before running maintenance manually.';
+        }
 
         return [
             'name' => $name,
             'engine' => $engine,
+            'scope' => $scope,
+            'large_table' => $large_table,
             'rows' => max(0, (int) ($row['rows_estimate'] ?? 0)),
             'data_bytes' => $data_bytes,
             'index_bytes' => $index_bytes,
@@ -555,9 +589,27 @@ final class Volixta_Database_Manager_DB {
     }
 
 
-    public function get_maintenance(): array {
+    /**
+     * Inspect tables in pages, keeping initial responses bounded on databases
+     * with hundreds or thousands of tables. Summary counts describe only the
+     * tables scanned so far; the total number of tables is provided separately.
+     */
+    public function get_maintenance(int $page = 1, int $per_page = 75): array {
         global $wpdb;
         $server = $this->database_server_info();
+        $total = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_TYPE = 'BASE TABLE'",
+            DB_NAME
+        ));
+        if ($wpdb->last_error !== '') {
+            throw new RuntimeException(esc_html($wpdb->last_error));
+        }
+
+        $page = max(1, $page);
+        $per_page = max(1, min(150, $per_page));
+        // A small installation needs just one request; larger sites are paged.
+        if ($page === 1 && $total <= 150) $per_page = max(1, $total);
+        $offset = ($page - 1) * $per_page;
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT TABLE_NAME AS name, ENGINE AS engine, TABLE_ROWS AS rows_estimate,
@@ -565,11 +617,16 @@ final class Volixta_Database_Manager_DB {
                         TABLE_COLLATION AS collation
                  FROM INFORMATION_SCHEMA.TABLES
                  WHERE TABLE_SCHEMA = %s AND TABLE_TYPE = 'BASE TABLE'
-                 ORDER BY TABLE_NAME",
-                DB_NAME
+                 ORDER BY TABLE_NAME LIMIT %d OFFSET %d",
+                DB_NAME,
+                $per_page,
+                $offset
             ),
             ARRAY_A
         );
+        if ($wpdb->last_error !== '') {
+            throw new RuntimeException(esc_html($wpdb->last_error));
+        }
         $rows = is_array($rows) ? $rows : [];
         $tables = [];
         $total_size = 0;
@@ -596,16 +653,25 @@ final class Volixta_Database_Manager_DB {
             return strcmp($a['name'], $b['name']);
         });
 
+        $scanned = min($total, $offset + count($rows));
         return [
             'server' => $server,
             'summary' => [
-                'table_count' => count($tables),
+                'table_count' => $total,
+                'scanned_count' => count($tables),
                 'supported_count' => $supported,
                 'optimizable_count' => $optimizable,
                 'recommended_count' => $recommended,
                 'repairable_count' => $repairable,
                 'size_bytes' => $total_size,
                 'overhead_bytes' => $total_overhead,
+            ],
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $per_page,
+                'total' => $total,
+                'has_more' => $scanned < $total,
+                'next_page' => $scanned < $total ? $page + 1 : null,
             ],
             'tables' => $tables,
         ];
@@ -1010,27 +1076,49 @@ final class Volixta_Database_Manager_DB {
         } else {
             $result = $wpdb->get_results($wpdb->prepare('REPAIR TABLE %i', $table), ARRAY_A);
         }
-        $result = is_array($result) ? $result : [];
-
         if ($wpdb->last_error !== '') {
             throw new RuntimeException(esc_html($wpdb->last_error));
         }
+        if (!is_array($result) || !$result) {
+            throw new RuntimeException('The database server returned no table-maintenance status. The result cannot be verified.');
+        }
+
+        $has_success_status = false;
+        $status_text = '';
+        $warnings = [];
         foreach ($result as $row) {
-            $type = strtolower((string) ($row['Msg_type'] ?? ''));
+            $type = strtolower(trim((string) ($row['Msg_type'] ?? '')));
+            $message = trim((string) ($row['Msg_text'] ?? ''));
             if ($type === 'error') {
-                throw new RuntimeException(esc_html((string) ($row['Msg_text'] ?? 'Database maintenance failed.')));
+                throw new RuntimeException(esc_html($message !== '' ? $message : 'Database maintenance failed.'));
             }
+            if ($type === 'warning' || $type === 'note') {
+                $warnings[] = $message;
+            }
+            if ($type === 'status') {
+                $status_text = $message;
+                if (strcasecmp($message, 'OK') === 0) $has_success_status = true;
+            }
+        }
+        if (!$has_success_status) {
+            throw new RuntimeException(
+                esc_html($status_text !== '' ? 'Database maintenance reported: ' . $status_text : 'Database maintenance returned no OK status.')
+            );
         }
 
         $after = $this->maintenance_table_info($table, $server);
+        $free_change = $action === 'OPTIMIZE'
+            ? max(0, (int) $before['free_bytes'] - (int) $after['free_bytes']) : 0;
+        $is_innodb = strtoupper((string) $before['engine']) === 'INNODB';
         return [
             'action' => $action,
             'result' => $result,
+            'warnings' => array_values(array_filter($warnings, 'strlen')),
             'before' => $before,
             'after' => $after,
-            'estimated_reclaimed_bytes' => $action === 'OPTIMIZE'
-                ? max(0, (int) $before['free_bytes'] - (int) $after['free_bytes'])
-                : 0,
+            // Never report an InnoDB DATA_FREE delta as reclaimed disk space.
+            'estimated_reclaimed_bytes' => $is_innodb ? 0 : $free_change,
+            'innodb_internal_free_change_bytes' => $is_innodb ? $free_change : 0,
         ];
     }
 
@@ -1256,6 +1344,20 @@ final class Volixta_Database_Manager_DB {
         ];
     }
 
+    /**
+     * Automated deletion must retain a positive revision count and age windows.
+     * Zero is still allowed for explicitly confirmed manual cleanups.
+     */
+    public function automatic_cleanup_warning(array $settings): string {
+        if (empty($settings['automatic_enabled'])) return '';
+        foreach (['revision_keep', 'revision_days', 'auto_draft_days', 'trash_days'] as $field) {
+            if ((int) ($settings[$field] ?? 0) === 0) {
+                return 'Automatic cleanup requires at least one retained revision and a minimum age of one day for all retention rules. Adjust the zero values or disable automatic cleanup.';
+            }
+        }
+        return '';
+    }
+
     public function get_cleanup_settings(): array {
         $saved = get_option('volixta_dbm_cleanup_settings', []);
         return $this->normalize_cleanup_settings(is_array($saved) ? $saved : []);
@@ -1263,6 +1365,8 @@ final class Volixta_Database_Manager_DB {
 
     public function save_cleanup_settings(array $settings): array {
         $normalized = $this->normalize_cleanup_settings($settings);
+        $warning = $this->automatic_cleanup_warning($normalized);
+        if ($warning !== '') throw new InvalidArgumentException(esc_html($warning));
         update_option('volixta_dbm_cleanup_settings', $normalized, false);
         return $normalized;
     }
@@ -1430,6 +1534,31 @@ final class Volixta_Database_Manager_DB {
                 ),
                 ARRAY_A
             );
+            return $this->cleanup_stat_row(is_array($row) ? $row : null);
+        }
+
+        if ($category === 'old_oembed_caches') {
+            // Only caches with an explicit _oembed_time_* entry older than 30 days.
+            // A cache without a timestamp is never considered eligible.
+            $cutoff = time() - 30 * DAY_IN_SECONDS;
+            $row = $wpdb->get_row(
+                $wpdb->prepare(
+                    "SELECT COUNT(*) item_count,
+                            COALESCE(SUM(LENGTH(v.meta_key) + LENGTH(v.meta_value)), 0) item_bytes
+                     FROM %i v INNER JOIN %i t
+                       ON t.post_id = v.post_id
+                      AND t.meta_key = CONCAT(%s, SUBSTRING(v.meta_key, %d))
+                     WHERE v.meta_key LIKE %s AND v.meta_key NOT LIKE %s
+                       AND CAST(t.meta_value AS UNSIGNED) > 0
+                       AND CAST(t.meta_value AS UNSIGNED) < %d",
+                    $wpdb->postmeta, $wpdb->postmeta, '_oembed_time_',
+                    strlen('_oembed_') + 1,
+                    $wpdb->esc_like('_oembed_') . '%',
+                    $wpdb->esc_like('_oembed_time_') . '%',
+                    $cutoff
+                ), ARRAY_A
+            );
+            if ($wpdb->last_error !== '') throw new RuntimeException(esc_html($wpdb->last_error));
             return $this->cleanup_stat_row(is_array($row) ? $row : null);
         }
 
@@ -1648,6 +1777,12 @@ final class Volixta_Database_Manager_DB {
                 'risk' => 'review',
                 'automatic' => false,
             ],
+            'old_oembed_caches' => [
+                'title' => 'Old oEmbed caches',
+                'description' => 'Only cached embeds with a recorded timestamp older than 30 days. WordPress can rebuild these caches. Preview and confirm before removing.',
+                'risk' => 'review',
+                'automatic' => false,
+            ],
             'orphaned_postmeta' => [
                 'title' => 'Orphaned post metadata',
                 'description' => 'Metadata whose parent post no longer exists. Preview before removal.',
@@ -1709,6 +1844,9 @@ final class Volixta_Database_Manager_DB {
 
         return [
             'settings' => $settings,
+            'automatic_warning' => $this->automatic_cleanup_warning($settings),
+            'automatic_status' => get_option('volixta_dbm_cleanup_last_status', []),
+            'automatic_history' => array_slice((array) get_option('volixta_dbm_cleanup_history', []), 0, 8),
             'summary' => [
                 'removable_count' => $total_count,
                 'estimated_bytes' => $total_bytes,
@@ -2002,6 +2140,36 @@ final class Volixta_Database_Manager_DB {
             return $items;
         }
 
+        if ($category === 'old_oembed_caches') {
+            $rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT v.meta_id, v.post_id, v.meta_key, t.meta_id time_meta_id, t.meta_value cached_at
+                     FROM %i v INNER JOIN %i t
+                       ON t.post_id = v.post_id
+                      AND t.meta_key = CONCAT(%s, SUBSTRING(v.meta_key, %d))
+                     WHERE v.meta_key LIKE %s AND v.meta_key NOT LIKE %s
+                       AND CAST(t.meta_value AS UNSIGNED) > 0
+                       AND CAST(t.meta_value AS UNSIGNED) < %d
+                     ORDER BY v.meta_id ASC LIMIT %d",
+                    $wpdb->postmeta, $wpdb->postmeta, '_oembed_time_',
+                    strlen('_oembed_') + 1,
+                    $wpdb->esc_like('_oembed_') . '%',
+                    $wpdb->esc_like('_oembed_time_') . '%',
+                    time() - 30 * DAY_IN_SECONDS, $limit
+                ), ARRAY_A
+            );
+            if ($wpdb->last_error !== '') throw new RuntimeException(esc_html($wpdb->last_error));
+            return array_map(static fn(array $row): array => [
+                'id' => (int) $row['meta_id'],
+                'time_meta_id' => (int) $row['time_meta_id'],
+                'post_id' => (int) $row['post_id'],
+                // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Output array field; no meta_key filter is executed here.
+                'meta_key' => (string) $row['meta_key'],
+                'label' => 'oEmbed cache #' . (int) $row['meta_id'],
+                'detail' => 'Post #' . (int) $row['post_id'] . ' · Cached ' . gmdate('Y-m-d', (int) $row['cached_at']),
+            ], is_array($rows) ? $rows : []);
+        }
+
         if ($category === 'orphaned_postmeta') {
             $rows = $wpdb->get_results(
                 $wpdb->prepare(
@@ -2101,18 +2269,98 @@ final class Volixta_Database_Manager_DB {
         ];
     }
 
+    /**
+     * Delete the exact SQL-stored transient that was listed as a candidate.
+     * With an external object cache, delete_transient() can skip wp_options
+     * entirely; deleting the named option instead lets WordPress invalidate its
+     * own options cache and fire the usual option hooks.
+     */
+    private function delete_stored_transient(array $item, string $category): bool {
+        global $wpdb;
+        $scope = (string) ($item['scope'] ?? '');
+        $key = (string) ($item['key'] ?? '');
+        if ($key === '' || !in_array($scope, ['transient', 'site_transient', 'network_site_transient'], true)) return false;
+
+        $network = $scope === 'network_site_transient';
+        if ($network && (!is_multisite() || !isset($wpdb->sitemeta))) return false;
+        $base = $scope === 'transient' ? '_transient_' : '_site_transient_';
+        $timeout_base = $scope === 'transient' ? '_transient_timeout_' : '_site_transient_timeout_';
+        $value_name = $base . $key;
+        $timeout_name = $timeout_base . $key;
+
+        // A value may have been refreshed since preview. Re-check the expiration
+        // in its original SQL storage immediately before deleting the pair.
+        if ($category === 'expired_transients') {
+            if ($network) {
+                $expiry = $wpdb->get_var($wpdb->prepare(
+                    'SELECT meta_value FROM %i WHERE site_id = %d AND meta_key = %s LIMIT 1',
+                    $wpdb->sitemeta, get_current_network_id(), $timeout_name
+                ));
+            } else {
+                $expiry = $wpdb->get_var($wpdb->prepare(
+                    'SELECT option_value FROM %i WHERE option_name = %s LIMIT 1',
+                    $wpdb->options, $timeout_name
+                ));
+            }
+            if (!is_scalar($expiry) || !ctype_digit((string) $expiry) || (int) $expiry === 0 || (int) $expiry >= time()) return false;
+        }
+
+        if ($network) {
+            // The candidate came from the *current* network's sitemeta table.
+            // delete_site_option targets that same network even on multisite.
+            $deleted = delete_site_option($value_name);
+            delete_site_option($timeout_name);
+        } else {
+            // Includes legacy _site_transient_ rows in the site's options
+            // table, which delete_site_transient would not remove on multisite.
+            $deleted = delete_option($value_name);
+            delete_option($timeout_name);
+        }
+        // An explicit "all transients" action also clears any cached copy.
+        // Expired SQL entries do not flush live cache copies from external stores.
+        if ($category === 'all_transients') {
+            wp_cache_delete($key, $scope === 'transient' ? 'transient' : 'site-transient');
+        }
+        return (bool) $deleted;
+    }
+
+    /** Re-check the precise cache/time pair before deleting through WordPress metadata APIs. */
+    private function delete_old_oembed_pair(array $item): bool {
+        $cache = get_metadata_by_mid('post', (int) ($item['id'] ?? 0));
+        $stamp = get_metadata_by_mid('post', (int) ($item['time_meta_id'] ?? 0));
+        if (!is_object($cache) || !is_object($stamp)) return false;
+        $post_id = (int) ($item['post_id'] ?? 0);
+        $cache_key = (string) ($item['meta_key'] ?? '');
+        if ($post_id <= 0 || !str_starts_with($cache_key, '_oembed_') || str_starts_with($cache_key, '_oembed_time_')) return false;
+        if ((int) $cache->post_id !== $post_id || (int) $stamp->post_id !== $post_id) return false;
+        if ((string) $cache->meta_key !== $cache_key) return false;
+        if ((string) $stamp->meta_key !== '_oembed_time_' . substr($cache_key, strlen('_oembed_'))) return false;
+        $cached_at = (string) $stamp->meta_value;
+        if (!ctype_digit($cached_at) || (int) $cached_at < 1 || (int) $cached_at >= time() - 30 * DAY_IN_SECONDS) return false;
+        if (!delete_metadata_by_mid('post', (int) $item['id'])) return false;
+        // If the timestamp was refreshed, preserve the new timestamp.
+        $fresh = get_metadata_by_mid('post', (int) $item['time_meta_id']);
+        if (is_object($fresh) && (string) $fresh->meta_value === $cached_at) {
+            delete_metadata_by_mid('post', (int) $item['time_meta_id']);
+        }
+        return true;
+    }
+
     public function run_cleanup_batch(string $category, array $overrides = [], int $limit = 100, string $confirmation = ''): array {
         global $wpdb;
         $definitions = $this->cleanup_definitions();
         if (!isset($definitions[$category])) throw new InvalidArgumentException('Unknown cleanup category.');
         $definition = $definitions[$category];
-        if (($definition['risk'] ?? 'safe') !== 'safe') {
-            $expected = (string) $definition['risk'] . ':' . $category;
-            if (!hash_equals($expected, $confirmation)) {
-                throw new RuntimeException('Explicit server-side confirmation is required for Review and Advanced cleanup categories.');
-            }
+        $expected = (string) $definition['risk'] . ':' . $category;
+        if (!hash_equals($expected, $confirmation)) {
+            throw new RuntimeException('Explicit server-side confirmation is required before any manual cleanup.');
         }
+        return $this->execute_cleanup_batch($category, $overrides, $limit);
+    }
 
+    /** Only internal scheduled jobs can bypass the interactive confirmation. */
+    private function execute_cleanup_batch(string $category, array $overrides, int $limit): array {
+        global $wpdb;
         $settings = $this->normalize_cleanup_settings(array_merge($this->get_cleanup_settings(), $overrides));
         $items = $this->cleanup_candidates($category, $settings, min(100, max(1, $limit)));
         $deleted = 0;
@@ -2130,10 +2378,9 @@ final class Volixta_Database_Manager_DB {
                 } elseif (in_array($category, ['spam_comments', 'trashed_comments', 'unapproved_comments', 'pingbacks', 'trackbacks'], true)) {
                     $ok = (bool) wp_delete_comment((int) $item['id'], true);
                 } elseif (in_array($category, ['expired_transients', 'all_transients'], true)) {
-                    $scope = (string) ($item['scope'] ?? '');
-                    $key = (string) ($item['key'] ?? '');
-                    if ($scope === 'transient') $ok = delete_transient($key);
-                    elseif (in_array($scope, ['site_transient', 'network_site_transient'], true)) $ok = delete_site_transient($key);
+                    $ok = $this->delete_stored_transient($item, $category);
+                } elseif ($category === 'old_oembed_caches') {
+                    $ok = $this->delete_old_oembed_pair($item);
                 } elseif ($category === 'orphaned_postmeta') {
                     $ok = delete_metadata_by_mid('post', (int) $item['id']);
                 } elseif ($category === 'orphaned_commentmeta') {
@@ -2170,18 +2417,22 @@ final class Volixta_Database_Manager_DB {
 
     public function run_automatic_cleanup(): array {
         $settings = $this->get_cleanup_settings();
-        if (empty($settings['automatic_enabled'])) {
-            return ['enabled' => false, 'deleted' => 0, 'categories' => [], 'has_more' => false];
+        $warning = $this->automatic_cleanup_warning($settings);
+        if (empty($settings['automatic_enabled']) || $warning !== '') {
+            return ['enabled' => false, 'deleted' => 0, 'categories' => [], 'has_more' => false, 'warning' => $warning];
         }
 
-        $result = ['enabled' => true, 'deleted' => 0, 'categories' => [], 'remaining' => [], 'has_more' => false];
+        $result = ['enabled' => true, 'deleted' => 0, 'categories' => [], 'remaining' => [], 'has_more' => false, 'errors' => []];
         foreach ($this->cleanup_definitions() as $key => $definition) {
             if (empty($definition['automatic'])) continue;
             $category_deleted = 0;
             $remaining = 0;
             $made_progress = false;
             for ($batch = 0; $batch < 5; $batch++) {
-                $run = $this->run_cleanup_batch($key, $settings, 100);
+                $run = $this->execute_cleanup_batch($key, $settings, 100);
+                if (!empty($run['errors'])) {
+                    $result['errors'] = array_slice(array_values(array_unique(array_merge($result['errors'], $run['errors']))), 0, 5);
+                }
                 $category_deleted += (int) $run['deleted'];
                 $remaining = (int) $run['remaining'];
                 if ((int) $run['deleted'] > 0) $made_progress = true;
