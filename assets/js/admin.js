@@ -38,7 +38,8 @@
   const interfaceModes = ['immersive', 'focus', 'standard'];
 
   function syncFullscreenFix(mode) {
-    document.documentElement.classList.toggle('volixta-dbm-fullscreen', mode !== 'standard');
+    // All three themes share one full-width canvas.
+    document.documentElement.classList.add('volixta-dbm-fullscreen');
   }
 
   function applyInterfaceMode(mode, { announce = false } = {}) {
@@ -260,7 +261,7 @@
     { label: 'Database Cleanup', desc: 'Preview and remove stale WordPress data', view: 'cleanup', keywords: 'cleanup revisions transients spam trash orphan metadata' },
     { label: 'Table Optimization', desc: 'Analyze overhead and optimize database tables safely', view: 'tools', keywords: 'tools optimize analyze maintenance overhead tables' },
     { label: 'Settings', desc: 'Interface design and workspace preferences', view: 'settings', keywords: 'settings interface immersive focus standard design rows wizard' },
-    { label: 'Volixta Ecosystem', desc: 'Discover Volixta analytics, security and booking plugins', view: 'ecosystem', keywords: 'ecosystem volixta plugins analytics security headers booking' },
+    { label: 'Volixta Ecosystem', desc: 'Discover Volixta analytics, security, support, task management and booking plugins', view: 'ecosystem', keywords: 'ecosystem volixta plugins analytics security headers support tickets helpdesk task manager kanban booking' },
   ];
 
   const runGlobalSearch = debounce(async () => {

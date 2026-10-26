@@ -24,18 +24,18 @@ body.volixta-dbm-screen {
   min-width: 0;
   background: var(--vdb-bg-deep);
 }
-body.volixta-dbm-screen:not(.vdb-mode-standard) #wpadminbar,
-body.volixta-dbm-screen:not(.vdb-mode-standard) #adminmenumain,
-body.volixta-dbm-screen:not(.vdb-mode-standard) #wpfooter,
-body.volixta-dbm-screen:not(.vdb-mode-standard) #screen-meta,
-body.volixta-dbm-screen:not(.vdb-mode-standard) #screen-meta-links { display:none !important; }
-body.volixta-dbm-screen:not(.vdb-mode-standard) #wpwrap,
-body.volixta-dbm-screen:not(.vdb-mode-standard) #wpcontent,
-body.volixta-dbm-screen:not(.vdb-mode-standard) #wpbody,
-body.volixta-dbm-screen:not(.vdb-mode-standard) #wpbody-content {
+body.volixta-dbm-screen #wpadminbar,
+body.volixta-dbm-screen #adminmenumain,
+body.volixta-dbm-screen #wpfooter,
+body.volixta-dbm-screen #screen-meta,
+body.volixta-dbm-screen #screen-meta-links { display:none !important; }
+body.volixta-dbm-screen #wpwrap,
+body.volixta-dbm-screen #wpcontent,
+body.volixta-dbm-screen #wpbody,
+body.volixta-dbm-screen #wpbody-content {
   min-width:0; min-height:100vh; margin:0 !important; padding:0 !important; background:var(--vdb-bg-deep);
 }
-body.volixta-dbm-screen:not(.vdb-mode-standard) #wpbody-content { float:none; }
+body.volixta-dbm-screen #wpbody-content { float:none; }
 body.vdb-modal-open { overflow:hidden; }
 
 .vdb-wrap {
@@ -737,20 +737,41 @@ body.vdb-mode-focus .vdb-navigation-spinner { border-color:#3f4c57; border-top-c
 body.vdb-mode-focus .vdb-navigation-loader-card strong { color:#f1f5f4; }
 body.vdb-mode-focus .vdb-navigation-loader-card small { color:#a9b6ba; }
 
-/* Standard mode: keep WordPress chrome and use a light WordPress-oriented surface. */
+/* Standard mode: use the same full-width workspace and internal navigation
+ * as Immersive and Focus. Only the palette changes. */
 body.vdb-mode-standard { background:#f0f0f1; }
 body.vdb-mode-standard #wpcontent,
 body.vdb-mode-standard #wpbody,
 body.vdb-mode-standard #wpbody-content { background:#f0f0f1; }
-body.vdb-mode-standard .vdb-wrap { min-height:calc(100vh - 32px); color:#1d2327; background:#f0f0f1; }
-body.vdb-mode-standard .vdb-shell { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr; min-height:calc(100vh - 32px); overflow:visible; background:#f0f0f1; }
-body.vdb-mode-standard .vdb-shell::before,
-body.vdb-mode-standard .vdb-sidebar { display:none !important; }
-body.vdb-mode-standard .vdb-header { top:32px; grid-column:1; padding:18px 22px; border:1px solid #dcdcde; border-width:0 0 1px; background:rgba(255,255,255,.97); box-shadow:none; backdrop-filter:none; }
+body.vdb-mode-standard .vdb-wrap { min-height:100vh; color:#1d2327; background:#f0f0f1; }
+body.vdb-mode-standard .vdb-shell { grid-template-columns:244px minmax(0,1fr); min-height:100vh; overflow:hidden; background:#f0f0f1; }
+body.vdb-mode-standard .vdb-shell::before { display:none; }
+body.vdb-mode-standard .vdb-sidebar { display:flex; border-color:#dcdcde; background:#fff; box-shadow:none; }
+body.vdb-mode-standard .vdb-logo { border-color:#72aee6; background:#f0f6fc; box-shadow:none; }
+body.vdb-mode-standard .vdb-logo svg { stroke:#2271b1; filter:none; }
+body.vdb-mode-standard .vdb-brand,
+body.vdb-mode-standard .vdb-brand-copy strong { color:#1d2327 !important; }
+body.vdb-mode-standard .vdb-brand-copy small,
+body.vdb-mode-standard .vdb-edition { color:#646970; }
+body.vdb-mode-standard .vdb-nav-link,
+body.vdb-mode-standard .vdb-back { color:#50575e !important; }
+body.vdb-mode-standard .vdb-nav-link:hover,
+body.vdb-mode-standard .vdb-nav-link:focus-visible,
+body.vdb-mode-standard .vdb-back:hover,
+body.vdb-mode-standard .vdb-back:focus-visible { color:#135e96 !important; border-color:#c3d7ea; background:#f0f6fc; }
+body.vdb-mode-standard .vdb-nav-link.is-active,
+body.vdb-mode-standard .vdb-nav-link.is-navigating { color:#135e96 !important; border-color:#c3d7ea; background:#f0f6fc; box-shadow:inset 3px 0 0 #2271b1; }
+body.vdb-mode-standard .vdb-sidebar-footer { border-color:#dcdcde; }
+body.vdb-mode-standard .vdb-back { border-color:#dcdcde; background:#f6f7f7; }
+body.vdb-mode-standard .vdb-safe-note { border-color:#c0dfc6; background:#edf8f0; }
+body.vdb-mode-standard .vdb-safe-dot { background:#16833b; box-shadow:none; }
+body.vdb-mode-standard .vdb-safe-note strong { color:#176b3a; }
+body.vdb-mode-standard .vdb-safe-note small { color:#50575e; }
+body.vdb-mode-standard .vdb-header { top:0; grid-column:2; padding:18px 22px; border:1px solid #dcdcde; border-width:0 0 1px; background:rgba(255,255,255,.97); box-shadow:none; backdrop-filter:none; }
 body.vdb-mode-standard .vdb-heading h1 { color:#1d2327; }
 body.vdb-mode-standard .vdb-heading p { color:#646970; }
 body.vdb-mode-standard .vdb-eyebrow { color:#2271b1; }
-body.vdb-mode-standard .vdb-main { grid-column:1; padding:22px; }
+body.vdb-mode-standard .vdb-main { grid-column:2; padding:22px; }
 body.vdb-mode-standard .vdb-global-search { border-color:#c3c4c7; background:#fff; }
 body.vdb-mode-standard .vdb-global-search:focus-within { border-color:#2271b1; box-shadow:0 0 0 1px #2271b1; }
 body.vdb-mode-standard .vdb-global-search input { color:#1d2327 !important; -webkit-text-fill-color:#1d2327 !important; }
@@ -830,10 +851,13 @@ body.vdb-mode-standard .vdb-interface-preview-status strong { color:#1d2327; }
 @media (max-width:900px) {
   .vdb-interface-options { grid-template-columns:1fr; }
 }
-@media (max-width:782px) {
-  body.vdb-mode-standard .vdb-header { top:46px; }
-  body.vdb-mode-standard .vdb-wrap,
-  body.vdb-mode-standard .vdb-shell { min-height:calc(100vh - 46px); }
+@media (max-width:900px) {
+  body.vdb-mode-standard .vdb-shell { grid-template-columns:72px minmax(0,1fr); }
+}
+@media (max-width:700px) {
+  body.vdb-mode-standard .vdb-shell { display:block; overflow:visible; }
+  body.vdb-mode-standard .vdb-sidebar { position:relative; width:100%; height:auto; border-right:0; border-bottom:1px solid #dcdcde; }
+  body.vdb-mode-standard .vdb-header { position:relative; }
 }
 
 /* Standard-mode detail surfaces */
@@ -1595,6 +1619,8 @@ body.vdb-mode-standard .vdb-status.is-on i { background:#16833b; box-shadow:none
 .vdb-ecosystem-icon { display:grid; place-items:center; flex:0 0 46px; width:46px; height:46px; border:1px solid var(--vdb-eco-border); border-radius:13px; color:var(--vdb-eco-icon-ink); background:var(--vdb-eco-icon-bg); }
 .vdb-ecosystem-icon svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .vdb-ecosystem-icon.is-security { color:#76e2b0; background:rgba(53,231,138,.10); }
+.vdb-ecosystem-icon.is-support { color:#b4a9ff; background:rgba(146,125,255,.12); }
+.vdb-ecosystem-icon.is-tasks { color:#86c9f2; background:rgba(104,185,245,.12); }
 .vdb-ecosystem-icon.is-booking { color:#f5cb7e; background:rgba(255,184,77,.10); }
 .vdb-ecosystem-status { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:6px 9px; border:1px solid var(--vdb-eco-border); border-radius:999px; color:var(--vdb-eco-muted); background:var(--vdb-surface-2); font-size:10px; font-weight:750; line-height:1.3; white-space:normal; }
 .vdb-ecosystem-status > span { flex:0 0 7px; width:7px; height:7px; border-radius:50%; background:currentColor; }
@@ -1613,6 +1639,8 @@ body.vdb-mode-standard .vdb-status.is-on i { background:#16833b; box-shadow:none
 /* Focus uses slate and muted teal; no Immersive blues. */
 body.vdb-mode-focus .vdb-ecosystem-page { --vdb-eco-bg:#1a2126; --vdb-eco-border:#39464e; --vdb-eco-icon-bg:#263b3a; --vdb-eco-icon-ink:#9bc9c0; }
 body.vdb-mode-focus .vdb-ecosystem-icon.is-security { color:#b8d8c5; background:#24372e; }
+body.vdb-mode-focus .vdb-ecosystem-icon.is-support { color:#bdb3d2; background:#343043; }
+body.vdb-mode-focus .vdb-ecosystem-icon.is-tasks { color:#accbd6; background:#263d47; }
 body.vdb-mode-focus .vdb-ecosystem-icon.is-booking { color:#d9c99b; background:#393427; }
 body.vdb-mode-focus .vdb-ecosystem-status.is-active { color:#b8d8c5; border-color:#456b5b; background:#20332b; }
 body.vdb-mode-focus .vdb-ecosystem-status.is-installed { color:#bfdbd1; border-color:#456b66; background:#263b3a; }
@@ -1626,6 +1654,8 @@ body.vdb-mode-standard .vdb-ecosystem-status.is-installed { color:#135e96; borde
 body.vdb-mode-standard .vdb-ecosystem-status.is-available { color:#2271b1; border-color:#c3d7ea; background:#f0f6fc; }
 body.vdb-mode-standard .vdb-ecosystem-status.is-premium { color:#8a5d14; border-color:#edd5af; background:#fff5e8; }
 body.vdb-mode-standard .vdb-ecosystem-icon.is-security { color:#278454; background:#eef9f2; }
+body.vdb-mode-standard .vdb-ecosystem-icon.is-support { color:#7652a8; background:#f3effb; }
+body.vdb-mode-standard .vdb-ecosystem-icon.is-tasks { color:#17699b; background:#eaf5fc; }
 body.vdb-mode-standard .vdb-ecosystem-icon.is-booking { color:#a66b16; background:#fff5e8; }
 /* Keep seven sidebar destinations reachable on shorter screens. */
 @media (min-width:701px) { .vdb-nav { min-height:0; overflow-y:auto; scrollbar-width:thin; } }

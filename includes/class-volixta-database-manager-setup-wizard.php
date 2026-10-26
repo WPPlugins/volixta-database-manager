@@ -221,7 +221,7 @@ final class Volixta_Database_Manager_Setup_Wizard {
         $cards = [
             'immersive' => [__('Immersive', 'volixta-database-manager'), __('Full-screen Volixta workspace with the dark blue and cyan design.', 'volixta-database-manager'), __('Vivid', 'volixta-database-manager')],
             'focus' => [__('Focus', 'volixta-database-manager'), __('Distraction-free full screen with a calm, low-saturation palette.', 'volixta-database-manager'), __('Comfort', 'volixta-database-manager')],
-            'standard' => [__('Standard', 'volixta-database-manager'), __('Keep Volixta inside the regular WordPress admin interface.', 'volixta-database-manager'), __('WordPress', 'volixta-database-manager')],
+            'standard' => [__('Standard', 'volixta-database-manager'), __('Full-width Volixta workspace with familiar WordPress colors.', 'volixta-database-manager'), __('WordPress', 'volixta-database-manager')],
         ];
         foreach ($cards as $key => [$title, $description, $tag]) { ?>
             <label class="vdb-setup-interface-option">

@@ -15,8 +15,8 @@ final class Volixta_Database_Manager_Admin {
     public static function register_menu(): void {
         $capability = volixta_dbm_required_capability();
         add_menu_page(
-            __('Volixta Database', 'volixta-database-manager'),
-            __('Volixta Database', 'volixta-database-manager'),
+            __('Volixta Database Manager', 'volixta-database-manager'),
+            __('Volixta Database Manager', 'volixta-database-manager'),
             $capability,
             'volixta-database',
             [__CLASS__, 'render_page'],
@@ -267,6 +267,20 @@ final class Volixta_Database_Manager_Admin {
                 'state' => self::ecosystem_plugin_state('volixta-ssl-security-headers', 'volixta-ssl-security-headers/volixta-ssl-security-headers.php', 'https://wordpress.org/plugins/volixta-ssl-security-headers/', 'admin.php?page=volixta-ssl-security-headers', __('Install SSL & Security', 'volixta-database-manager'), __('Activate SSL & Security', 'volixta-database-manager'), __('Open SSL & Security', 'volixta-database-manager')),
             ],
             [
+                'kind' => 'support',
+                'name' => 'Volixta Support',
+                'description' => __('Manage support tickets, customer conversations and flexible support plans directly in WordPress.', 'volixta-database-manager'),
+                'org' => 'https://wordpress.org/plugins/volixta-support/',
+                'state' => self::ecosystem_plugin_state('volixta-support', 'volixta-support/volixta-support.php', 'https://wordpress.org/plugins/volixta-support/', 'admin.php?page=volixta-support', __('Install Volixta Support', 'volixta-database-manager'), __('Activate Volixta Support', 'volixta-database-manager'), __('Open Volixta Support', 'volixta-database-manager')),
+            ],
+            [
+                'kind' => 'tasks',
+                'name' => 'Volixta Task Manager Lite',
+                'description' => __('Organize projects and tasks with Kanban boards, deadlines and Volixta Support integration.', 'volixta-database-manager'),
+                'org' => 'https://wordpress.org/plugins/volixta-task-manager-lite/',
+                'state' => self::ecosystem_plugin_state('volixta-task-manager-lite', 'volixta-task-manager-lite/volixta-task-manager-lite.php', 'https://wordpress.org/plugins/volixta-task-manager-lite/', 'admin.php?page=volixta-task-manager', __('Install Task Manager Lite', 'volixta-database-manager'), __('Activate Task Manager Lite', 'volixta-database-manager'), __('Open Task Manager', 'volixta-database-manager')),
+            ],
+            [
                 'kind' => 'booking',
                 'name' => 'Volixta Booking',
                 'description' => __('Premium booking software for appointments, staff, customers, payments and scheduling in one WordPress workspace.', 'volixta-database-manager'),
@@ -285,7 +299,7 @@ final class Volixta_Database_Manager_Admin {
             <div class="vdb-ecosystem-intro">
                 <span class="vdb-eyebrow"><?php esc_html_e('Discover more from Volixta', 'volixta-database-manager'); ?></span>
                 <h2><?php esc_html_e('Tools that work better together', 'volixta-database-manager'); ?></h2>
-                <p><?php esc_html_e('Explore other Volixta plugins for analytics, site security and appointment booking. Each product works independently.', 'volixta-database-manager'); ?></p>
+                <p><?php esc_html_e('Discover Volixta tools for analytics, security, customer support, task management and booking. Each product works independently.', 'volixta-database-manager'); ?></p>
             </div>
             <div class="vdb-ecosystem-grid">
                 <?php foreach ($products as $product):
@@ -299,6 +313,10 @@ final class Volixta_Database_Manager_Admin {
                                     <svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 16v-5M13 16V7M18 16V9"/></svg>
                                 <?php elseif ($product['kind'] === 'security'): ?>
                                     <svg viewBox="0 0 24 24"><path d="M12 2.5 20 6v5.7c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6l8-3.5Z"/><path d="m9 12 2 2 4-4"/></svg>
+                                <?php elseif ($product['kind'] === 'support'): ?>
+                                    <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>
+                                <?php elseif ($product['kind'] === 'tasks'): ?>
+                                    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 10 2 2 4-4M8 16h8"/></svg>
                                 <?php else: ?>
                                     <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 15h3M14 15h2"/></svg>
                                 <?php endif; ?>
@@ -345,7 +363,7 @@ final class Volixta_Database_Manager_Admin {
                         <?php foreach ([
                             'immersive' => [__('Immersive', 'volixta-database-manager'), __('Full-screen dark blue workspace with vivid cyan highlights.', 'volixta-database-manager'), __('Vivid', 'volixta-database-manager')],
                             'focus' => [__('Focus', 'volixta-database-manager'), __('Distraction-free full screen with a calm, low-saturation palette.', 'volixta-database-manager'), __('Comfort', 'volixta-database-manager')],
-                            'standard' => [__('Standard', 'volixta-database-manager'), __('Keep Volixta inside the regular WordPress admin interface.', 'volixta-database-manager'), __('WordPress', 'volixta-database-manager')],
+                            'standard' => [__('Standard', 'volixta-database-manager'), __('Full-width Volixta workspace with familiar WordPress colors.', 'volixta-database-manager'), __('WordPress', 'volixta-database-manager')],
                         ] as $key => [$label, $desc, $tag]): ?>
                             <label class="vdb-interface-option">
                                 <input type="radio" name="volixta_dbm_interface_mode" value="<?php echo esc_attr($key); ?>" <?php checked($mode, $key); ?>>

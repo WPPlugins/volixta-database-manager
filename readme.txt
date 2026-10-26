@@ -4,7 +4,7 @@ Tags: database manager, database browser, database optimization, database, searc
 Requires at least: 6.2
 Requires PHP: 8.0
 Tested up to: 7.1
-Stable tag: 1.0.6
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ Designed with safety in mind, Volixta Database Manager provides controlled editi
 
 = Volixta Ecosystem =
 
-* Discover Volixta Analytics Lite, Volixta SSL & Security Headers and Volixta Booking.
+* Discover Volixta Analytics Lite, Volixta SSL & Security Headers, Volixta Support, Volixta Task Manager Lite and Volixta Booking.
 * Show installed and active statuses for free plugins already on the site.
 * Install and activate free plugins through native WordPress permission-checked, nonce-protected workflows.
 * Open active plugins or visit their official WordPress.org listings.
@@ -120,6 +120,12 @@ Volixta Database Manager provides database management and cleanup features with 
 ---
 
 == Changelog ==
+
+= 1.1.0 - 2026-10-26 =
+* Added: Volixta Support and Volixta Task Manager Lite to Volixta Ecosystem.
+* Improved: Full-width Standard layout for consistency with Immersive and Focus modes.
+* Improved: Ecosystem navigation, plugin management and translation strings.
+* Updated: Translation strings.
 
 = 1.0.6 – 2026-10-10 =
 * Improved table optimization and compatibility with different hosting environments.
