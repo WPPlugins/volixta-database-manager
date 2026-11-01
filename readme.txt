@@ -1,14 +1,14 @@
-=== Volixta Database Manager ===
+=== Volixta Database Manager – Database Cleanup, Optimization & Table Editor ===
 Contributors: volixta
-Tags: database manager, database browser, database optimization, database, search replace
+Tags: database manager, database browser, database optimization, table editor, database cleanup
 Requires at least: 6.2
 Requires PHP: 8.0
 Tested up to: 7.1
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Manage, browse, clean and optimize your WordPress database. Explore tables, manage options, remove unnecessary data and improve database health.
+WordPress database manager, cleaner and optimizer. Browse and edit tables, manage WP options, remove unnecessary data and improve database health.
 
 == Description ==
 
@@ -121,6 +121,9 @@ Volixta Database Manager provides database management and cleanup features with 
 
 == Changelog ==
 
+= 1.1.1 - 2026-11-01 =
+* Updated the WordPress.org listing title and tags to better reflect the plugin's database management, cleaning and optimization features.
+
 = 1.1.0 - 2026-10-26 =
 * Added: Volixta Support and Volixta Task Manager Lite to Volixta Ecosystem.
 * Improved: Full-width Standard layout for consistency with Immersive and Focus modes.
@@ -187,13 +190,12 @@ Load path: `/languages`
 
 ---
 
-== What’s Next ==
+== What's Next ==
 
-If you like this plugin, check out our other tools:
+Other tools from Volixta:
 
-- [VOLIXTA Booking – The All-in-One WordPress Booking Plugin](https://volixta.com)  
-  Manage unlimited staff, services, clients, payments, and locations in one powerful system.  
-
-- [Volixta Analytics Lite – Privacy-first WordPress analytics with real-time visitors, traffic insights, and essential website statistics.](https://wordpress.org/plugins/volixta-analytics-lite/)
-
-- [Volixta SSL & Security Headers – Get a free SSL certificate and protect your WordPress site with essential HTTP security headers.](https://wordpress.org/plugins/volixta-ssl-security-headers/)
+* [Volixta Booking](https://volixta.com/) — Booking, services, staff, customers, payments and locations for WordPress.
+* [Volixta Analytics Lite](https://wordpress.org/plugins/volixta-analytics-lite/) — Privacy-focused visitor and traffic insights.
+* [Volixta SSL & Security Headers](https://wordpress.org/plugins/volixta-ssl-security-headers/) — SSL and essential HTTP security headers.
+* [Volixta Task Manager Lite](https://wordpress.org/plugins/volixta-task-manager-lite/) — Organize personal projects, Kanban boards, tasks and linked support requests.
+* [Volixta Support](https://wordpress.org/plugins/volixta-support/) — Manage customer support tickets, conversations and requests directly from WordPress.
