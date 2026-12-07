@@ -4,7 +4,7 @@ Tags: database manager, database browser, database optimization, table editor, d
 Requires at least: 6.2
 Requires PHP: 8.0
 Tested up to: 7.1
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -120,6 +120,9 @@ Volixta Database Manager provides database management and cleanup features with 
 ---
 
 == Changelog ==
+
+= 1.1.2 - 2026-12-07 =
+Tested up to WordPress 6.9.
 
 = 1.1.1 - 2026-11-01 =
 * Updated the WordPress.org listing title and tags to better reflect the plugin's database management, cleaning and optimization features.
